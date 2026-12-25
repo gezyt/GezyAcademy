@@ -27,6 +27,7 @@ export function adminNav(csrf: string, active: string): string {
     ${item("/admin/peserta", "Peserta", "peserta")}
     ${item("/admin/klaim-bonus", "Klaim Bonus", "klaim")}
     ${item("/admin/kupon", "Kupon Promo", "kupon")}
+    ${item("/admin/referral", "Referral & Poin", "referral")}
   </div>`;
 }
 
@@ -210,6 +211,21 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
         </fieldset>
       </section>
 
+      <section class="admin-section" id="referral">
+        <h2>Referral Ajak Teman &amp; Poin</h2>
+        <p class="table-muted">Peserta membagikan tautan khusus mereka. Poin masuk setelah teman yang diajak lunas membayar. Teks promosi di bawah ini yang tampil siap salin di halaman Ajak Teman peserta; gunakan placeholder <code>{nama}</code> untuk nama peserta dan <code>{tautan}</code> untuk tautan referral mereka. Ikut alur Simpan Draft → Pratinjau → Terbitkan seperti isi penawaran lain.</p>
+        <div class="form-grid">
+          ${field("Persen poin dari harga final teman yang lunas (%)", `<input type="number" name="referral_percent" value="${content.referral.percent}" min="0" max="100" step="1">`)}
+          ${field("Minimal penukaran poin (Rp)", `<input type="number" name="referral_min_redeem" value="${content.referral.minRedeem}" min="0" step="500">`)}
+          ${field("Potongan poin maksimal (% harga sesudah kupon)", `<input type="number" name="referral_max_discount" value="${content.referral.maxDiscountPercent}" min="0" max="100" step="1">`)}
+        </div>
+        ${field("Teks promosi siap salin (wajib memuat {tautan})", textArea("referral_promo_text", content.referral.promoText, LIMITS.referralPromoText, 6), "Placeholder {nama} dan {tautan} diganti otomatis per peserta.")}
+        <div class="referral-preview">
+          <strong>Contoh hasil teks promosi (draft):</strong>
+          <p>${esc(content.referral.promoText.replaceAll("{nama}", "Nama Peserta").replaceAll("{tautan}", "https://contoh.gezyacademy.id/r/GA-8K2P9X"))}</p>
+        </div>
+      </section>
+
       <section class="admin-section">
         <h2>Pengaturan</h2>
         ${field("Nomor WhatsApp admin (kosongkan untuk menyembunyikan tombol WA)", textInput("settings_wa", content.settings.adminWhatsapp, LIMITS.adminWhatsapp), "Contoh format: 62812xxxxxxx. Nomor ini akan tampil sebagai tautan publik.")}
@@ -298,6 +314,9 @@ export function renderAdminPeserta(
                 : "";
           })()}
           ${row.last_reminded_at ? `<br><span class="table-muted">Terakhir diingatkan ${esc(formatTanggal(row.last_reminded_at))}</span>` : ""}
+          ${row.points_used > 0 ? `<br><span class="table-muted">Dipotong poin referral ${esc(formatRupiah(row.points_used))}</span>` : ""}
+          ${row.referrer_code ? `<br><span class="table-muted">Diajak lewat referral ${esc(row.referrer_code)}</span>` : ""}
+          ${row.referral_code ? `<br><span class="table-muted">Kode referral peserta: ${esc(row.referral_code)}</span>` : ""}
         </td>
         <td data-label="Terdaftar">${esc(formatTanggal(row.created_at))}</td>
         <td data-label="Aksi" class="participant-actions">
@@ -362,6 +381,13 @@ export function renderAdminPeserta(
               </label>
               <button class="btn btn-ghost btn-small" type="submit">Reset Password</button>
               <small>Sesi login peserta yang lama langsung dicabut. Sampaikan password baru ini ke peserta lewat jalur aman.</small>
+            </form>
+            <form method="post" action="/admin/peserta/hapus-enrollment" class="admin-form compact-form danger-zone">
+              <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
+              <input type="hidden" name="enrollment_id" value="${row.id}">
+              <label class="check-field"><input type="checkbox" name="confirm" value="1" required> Saya yakin menghapus pendaftaran program ini saja</label>
+              <button class="btn btn-danger btn-small" type="submit">Hapus Pendaftaran Program Ini</button>
+              <small>Bila belum lunas, poin yang dipakai peserta dikembalikan. Reward referral dari pendaftaran ini ditarik.</small>
             </form>
             <form method="post" action="/admin/peserta/hapus" class="admin-form compact-form danger-zone">
               <input type="hidden" name="csrf" value="${esc(opts.csrf)}">

@@ -39,6 +39,25 @@ export interface Faq {
   order: number;
 }
 
+export interface ReferralSettings {
+  /** Persen poin dari harga final teman yang lunas. */
+  percent: number;
+  /** Minimal saldo/penukaran poin (senilai rupiah). */
+  minRedeem: number;
+  /** Potongan poin maksimal, persen dari harga sesudah kupon. */
+  maxDiscountPercent: number;
+  /** Teks promosi siap salin; placeholder {nama} dan {tautan}. */
+  promoText: string;
+}
+
+export const DEFAULT_REFERRAL: ReferralSettings = {
+  percent: 10,
+  minRedeem: 25000,
+  maxDiscountPercent: 50,
+  promoText:
+    "Halo, saya {nama}. Saya baru daftar Gezy Academy, pelatihan online untuk guru dan umum: belajar memanfaatkan Muse, lalu membangun aplikasi sendiri lewat ngobrol. Ada 3 level mulai Rp75.000, online/live via GMeet, Zoom, dan LMS. Level 3 ada bonus 1 aplikasi Gezy siap pakai dan siap oprek. Daftar lewat tautan saya ya: {tautan}",
+};
+
 export interface SiteContent {
   hero: {
     badge: string;
@@ -56,6 +75,7 @@ export interface SiteContent {
     paymentInfo: string;
     announcement: string;
   };
+  referral: ReferralSettings;
 }
 
 export const LIMITS = {
@@ -80,6 +100,7 @@ export const LIMITS = {
   adminWhatsapp: 30,
   paymentInfo: 600,
   announcement: 240,
+  referralPromoText: 1000,
 } as const;
 
 export function seedContent(): SiteContent {
@@ -308,11 +329,26 @@ export function seedContent(): SiteContent {
       paymentInfo: "",
       announcement: "",
     },
+    referral: { ...DEFAULT_REFERRAL },
   };
 }
 
 /** Lengkapi kolom baru pada konten lama (database Fase 1) agar tidak rusak. */
 export function normalizeContent(content: SiteContent): SiteContent {
+  const ref = (content.referral ?? {}) as Partial<ReferralSettings>;
+  const clampInt = (value: unknown, fallback: number, min: number, max: number) =>
+    typeof value === "number" && Number.isFinite(value)
+      ? Math.min(max, Math.max(min, Math.floor(value)))
+      : fallback;
+  content.referral = {
+    percent: clampInt(ref.percent, DEFAULT_REFERRAL.percent, 0, 100),
+    minRedeem: clampInt(ref.minRedeem, DEFAULT_REFERRAL.minRedeem, 0, 100_000_000),
+    maxDiscountPercent: clampInt(ref.maxDiscountPercent, DEFAULT_REFERRAL.maxDiscountPercent, 0, 100),
+    promoText:
+      typeof ref.promoText === "string" && ref.promoText.trim()
+        ? ref.promoText.slice(0, LIMITS.referralPromoText)
+        : DEFAULT_REFERRAL.promoText,
+  };
   for (const program of content.programs ?? []) {
     program.classLink = typeof program.classLink === "string" ? program.classLink : "";
     program.lmsLink = typeof program.lmsLink === "string" ? program.lmsLink : "";

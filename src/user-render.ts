@@ -9,6 +9,8 @@ export interface DaftarValues {
   wa?: string;
   programSlug?: string;
   coupon?: string;
+  referralCode?: string;
+  points?: string;
 }
 
 function programOptions(
@@ -57,6 +59,8 @@ export function renderDaftarForm(
     csrf?: string;
     enrolledSlugs?: Set<string>;
     quotaFullSlugs?: Set<string>;
+    referralCode?: string;
+    pointBalance?: number;
   } = {},
 ): string {
   const programs = sortedPrograms(content);
@@ -107,6 +111,19 @@ export function renderDaftarForm(
                  </label>
                  <label class="form-field"><span>Ulangi password</span>
                    <input type="password" name="password_confirm" minlength="8" maxlength="128" autocomplete="new-password" required>
+                 </label>`
+          }
+          ${
+            loggedIn
+              ? (opts.pointBalance ?? 0) > 0
+                ? `<label class="form-field"><span>Pakai poin referral (saldo Anda ${esc(formatRupiah(opts.pointBalance ?? 0))})</span>
+                     <input type="number" name="points" value="${esc(opts.values?.points ?? "")}" min="0" step="500" placeholder="Contoh: 25000">
+                     <small>Kosongkan bila tidak memakai poin. Minimal penukaran ${esc(formatRupiah(content.referral.minRedeem))}, potongan maksimal ${esc(content.referral.maxDiscountPercent)}% harga sesudah kupon.</small>
+                   </label>`
+                : `<p class="program-meta">Saldo poin referral Anda masih kosong. <a href="/ajak-teman">Ajak rekan</a> untuk mengumpulkan poin ${esc(content.referral.percent)}% dari pembayaran mereka yang lunas.</p>`
+              : `<label class="form-field"><span>Kode referral rekan (bila ada)</span>
+                   <input type="text" name="referral_code" value="${esc(opts.values?.referralCode ?? opts.referralCode ?? "")}" maxlength="20" autocomplete="off" placeholder="Contoh: GA-8K2P9X" style="text-transform:uppercase">
+                   <small>Kosongkan bila mendaftar sendiri. Kode ini mencatat rekan yang mengajak Anda.</small>
                  </label>`
           }
           <label class="form-field"><span>Kode kupon promo (bila ada)</span>
@@ -286,6 +303,7 @@ function enrollmentCard(
         ? `<p class="program-meta">Harga awal ${esc(formatRupiah(enrollment.original_price))} · Kupon ${esc(enrollment.coupon_code)} −${esc(formatRupiah(enrollment.discount_amount))}</p>`
         : ""
     }
+    ${enrollment.points_used > 0 ? `<p class="program-meta">Dipotong poin referral ${esc(formatRupiah(enrollment.points_used))}.</p>` : ""}
     <p class="program-meta">Terdaftar ${esc(formatTanggal(enrollment.created_at))}${enrollment.paid_at ? ` · Lunas ${esc(formatTanggal(enrollment.paid_at))}` : ""}${program ? ` · ${esc(program.scheduleText)}` : ""}</p>
     ${
       paid
@@ -327,6 +345,7 @@ export function renderDashboard(
     proofs?: Map<number, PaymentProof>;
     claims?: Map<number, BonusClaim>;
     certificates?: Map<number, Certificate>;
+    referral?: { balance: number; clicks: number; referees: number; paidEnrollments: number };
   },
 ): string {
   const { user, enrollments } = opts;
@@ -373,6 +392,13 @@ ${header(content, { loggedIn: true })}
               .join("")}</div>`
           : `<article class="glass daftar-card"><p>Anda belum mengikuti program apa pun.</p><a class="btn btn-primary" href="/daftar">Pilih Program</a></article>`
       }
+    </section>
+
+    <section class="glass daftar-card referral-dashboard-card">
+      <h2>Ajak Rekan, Dapat Bonus</h2>
+      <p>Saldo poin Anda <strong>${(opts.referral?.balance ?? 0) > 0 ? esc(formatRupiah(opts.referral!.balance)) : "0 poin"}</strong> · ${esc(opts.referral?.clicks ?? 0)} klik tautan · ${esc(opts.referral?.referees ?? 0)} pendaftar dari tautan Anda · ${esc(opts.referral?.paidEnrollments ?? 0)} enrollment teman sudah lunas.</p>
+      <p class="program-meta">Setiap rekan yang mendaftar lewat tautan Anda dan lunas membayar memberi Anda poin ${esc(content.referral.percent)}% dari harga final programnya.</p>
+      <a class="btn btn-primary" href="/ajak-teman">Buka Halaman Ajak Teman</a>
     </section>
 
     <section class="glass daftar-card password-card">

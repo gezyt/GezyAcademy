@@ -74,3 +74,40 @@
   var btn = document.getElementById("print-certificate");
   if (btn) btn.addEventListener("click", function () { window.print(); });
 })();
+
+// Salin tautan/teks promosi referral + Web Share API di HP.
+(function () {
+  function status(text) {
+    var el = document.querySelector("[data-copy-status]");
+    if (el) el.textContent = text;
+  }
+  document.querySelectorAll("[data-copy-target]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var target = document.getElementById(btn.getAttribute("data-copy-target"));
+      if (!target) return;
+      var text = target.value || target.textContent || "";
+      function done() { status("Berhasil disalin."); }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () {
+          target.select(); document.execCommand("copy"); done();
+        });
+      } else {
+        target.select(); document.execCommand("copy"); done();
+      }
+    });
+  });
+  document.querySelectorAll("[data-share]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var data = {
+        title: btn.getAttribute("data-share-title") || document.title,
+        text: btn.getAttribute("data-share-text") || "",
+        url: btn.getAttribute("data-share-url") || location.href,
+      };
+      if (navigator.share) {
+        navigator.share(data).catch(function () {});
+      } else if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(data.text).then(function () { status("Teks promosi disalin."); });
+      }
+    });
+  });
+})();

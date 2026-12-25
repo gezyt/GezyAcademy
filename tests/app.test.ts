@@ -58,7 +58,7 @@ describe("Gezy Academy Fase 1", () => {
     expect(res.status).toBe(200);
     const json = (await res.json()) as { status: string; version: string };
     expect(json.status).toBe("ok");
-    expect(json.version).toBe("0.3.0");
+    expect(json.version).toBe("0.4.0");
   });
 
   test("landing menampilkan penawaran, harga, dan disclaimer", async () => {
@@ -236,11 +236,11 @@ describe("Gezy Academy Fase 2 — peserta", () => {
     expect(displayWa("628127654329")).toBe("08127654329");
   });
 
-  test("daftar sukses langsung aktif dan masuk dashboard", async () => {
+  test("daftar sukses langsung aktif, halaman ajak teman, lalu dashboard", async () => {
     const { app, db } = makeApp();
     const res = await daftarPeserta(app);
     expect(res.status).toBe(302);
-    expect(res.headers.get("location")).toContain("/dashboard");
+    expect(res.headers.get("location")).toContain("/ajak-teman");
     const cookie = cookieOf(res, "gezy_user_session");
     expect(res.headers.get("set-cookie")).toContain("HttpOnly");
 

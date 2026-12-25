@@ -24,6 +24,27 @@ import {
   validateProofFile,
 } from "./fase3";
 import {
+  adjustPoints,
+  cancelReferralReward,
+  computePointsUse,
+  deleteEnrollment,
+  ensureReferralCode,
+  generateReferralCode,
+  getUserByReferralCode,
+  normalizeReferralCode,
+  pointBalance,
+  prepareDeleteUserReferral,
+  recentRewards,
+  recentTransactions,
+  recordPointsRedeem,
+  recordReferralClick,
+  referralStats,
+  referralTotals,
+  syncReferralReward,
+  topReferrers,
+} from "./referral";
+import { renderAdminReferral, renderAjakTeman } from "./referral-render";
+import {
   renderAdminKlaimBonus,
   renderAdminKupon,
   renderAdminRingkasan,
@@ -51,7 +72,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.3.0";
+export const VERSION = "0.4.0";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -315,6 +336,25 @@ export function applyAdminForm(current: SiteContent, body: FormBody): SiteConten
   next.settings.paymentInfo = clean(str(body, "settings_payment"), next.settings.paymentInfo, LIMITS.paymentInfo);
   next.settings.announcement = clean(str(body, "settings_announcement"), next.settings.announcement, LIMITS.announcement);
 
+  if (str(body, "referral_promo_text") !== undefined) {
+    const percent = parseIntOr(str(body, "referral_percent"), next.referral.percent) ?? next.referral.percent;
+    const minRedeem = parseIntOr(str(body, "referral_min_redeem"), next.referral.minRedeem) ?? next.referral.minRedeem;
+    const maxDiscount =
+      parseIntOr(str(body, "referral_max_discount"), next.referral.maxDiscountPercent) ??
+      next.referral.maxDiscountPercent;
+    if (percent < 0 || percent > 100) throw new Error("Persen poin referral harus antara 0 sampai 100.");
+    if (minRedeem < 0) throw new Error("Minimal penukaran poin tidak boleh negatif.");
+    if (maxDiscount < 0 || maxDiscount > 100) {
+      throw new Error("Potongan poin maksimal harus antara 0 sampai 100 persen.");
+    }
+    const promoText = clean(str(body, "referral_promo_text"), next.referral.promoText, LIMITS.referralPromoText);
+    if (!promoText) throw new Error("Teks promosi referral tidak boleh kosong.");
+    if (!promoText.includes("{tautan}")) {
+      throw new Error("Teks promosi referral wajib memuat placeholder {tautan} agar tautan peserta ikut terbagikan.");
+    }
+    next.referral = { percent, minRedeem, maxDiscountPercent: maxDiscount, promoText };
+  }
+
   return next;
 }
 
@@ -361,6 +401,18 @@ function userCookie(token: string, request: Request): string {
 
 function clearUserCookie(): string {
   return `${USER_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+}
+
+const REFERRAL_COOKIE = "gezy_ref";
+
+function referralCookie(code: string, request: Request): string {
+  const secure =
+    process.env.COOKIE_SECURE === "1" || request.headers.get("x-forwarded-proto") === "https";
+  return `${REFERRAL_COOKIE}=${encodeURIComponent(code)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${30 * 24 * 60 * 60}${secure ? "; Secure" : ""}`;
+}
+
+function clearReferralCookie(): string {
+  return `${REFERRAL_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
 }
 
 function clientIp(request: Request): string {
@@ -437,6 +489,12 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
         }),
       );
     })
+    .get("/r/:code", ({ request, params }) => {
+      const referrer = getUserByReferralCode(db, params.code);
+      if (!referrer || referrer.status !== "active") return redirect("/");
+      recordReferralClick(db, referrer.id);
+      return redirect("/", { "set-cookie": referralCookie(referrer.referral_code!, request) });
+    })
     .get("/daftar", ({ request, query }) => {
       const { published } = getContent(db);
       const session = getUserSession(db, request);
@@ -448,6 +506,8 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
           .filter((p) => p.quota !== null && p.quota > 0 && countEnrollments(db, p.slug) >= p.quota)
           .map((p) => p.slug),
       );
+      const referralFromQuery = typeof query.ref === "string" ? normalizeReferralCode(query.ref) : "";
+      const referralFromCookie = parseCookies(request)[REFERRAL_COOKIE] ?? "";
       return htmlResponse(
         renderDaftarForm(published, {
           selectedSlug: typeof query.level === "string" ? query.level : null,
@@ -455,6 +515,8 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
           csrf: session?.csrf,
           enrolledSlugs,
           quotaFullSlugs,
+          referralCode: referralFromQuery || referralFromCookie,
+          pointBalance: session ? pointBalance(db, session.user.id) : 0,
         }),
       );
     })
@@ -469,6 +531,8 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
         wa: str(form, "wa") ?? "",
         programSlug: slug,
         coupon: str(form, "coupon") ?? "",
+        referralCode: str(form, "referral_code") ?? parseCookies(request)[REFERRAL_COOKIE] ?? "",
+        points: str(form, "points") ?? "",
       };
       const fail = (error: string, status = 400) =>
         htmlResponse(
@@ -481,6 +545,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
             enrolledSlugs: new Set(
               session ? getEnrollmentsForUser(db, session.user.id).map((e) => e.program_slug) : [],
             ),
+            pointBalance: session ? pointBalance(db, session.user.id) : 0,
           }),
           status,
         );
@@ -505,6 +570,13 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
 
       // Peserta yang sudah masuk: langsung tambah program, tanpa password lagi.
       if (session) {
+        ensureReferralCode(db, session.user);
+        if (
+          values.referralCode &&
+          normalizeReferralCode(values.referralCode) === session.user.referral_code
+        ) {
+          return fail("Anda tidak bisa memakai kode referral sendiri untuk mendapat poin.");
+        }
         if (getActiveEnrollment(db, session.user.id, program.slug)) {
           return fail("Anda sudah terdaftar pada program ini. Lihat di dashboard Anda.");
         }
@@ -518,15 +590,24 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
               throw new Error("Kuota program ini sudah penuh.");
             }
             const pricing = pricingWithCoupon(db, program, values.coupon);
-            createEnrollment(db, {
+            const requestedPoints = Number.parseInt(values.points || "0", 10);
+            const pointsUsed = computePointsUse(
+              pointBalance(db, session.user.id),
+              pricing.finalPrice,
+              Number.isFinite(requestedPoints) ? requestedPoints : 0,
+              published.referral,
+            );
+            const enrollment = createEnrollment(db, {
               userId: session.user.id,
               programSlug: program.slug,
               programName: program.name,
               price: program.price,
               couponCode: pricing.couponCode,
               discountAmount: pricing.discount,
-              finalPrice: pricing.finalPrice,
+              finalPrice: pricing.finalPrice === null ? null : pricing.finalPrice - pointsUsed,
+              pointsUsed,
             });
+            recordPointsRedeem(db, session.user.id, enrollment.id, pointsUsed, program.name);
           });
           addProgram();
         } catch (err) {
@@ -555,6 +636,13 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
         );
       }
 
+      let referrer: User | null = null;
+      if (values.referralCode.trim()) {
+        referrer = getUserByReferralCode(db, values.referralCode);
+        if (!referrer || referrer.status !== "active") {
+          return fail("Kode referral tidak ditemukan. Periksa lagi kodenya, atau kosongkan bila mendaftar sendiri.");
+        }
+      }
       // Kupon tidak valid: gagal sebelum akun dibuat, tidak ada akun setengah jadi.
       try {
         pricingWithCoupon(db, program, values.coupon);
@@ -571,7 +659,15 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
           throw new Error("Kuota program ini sudah penuh.");
         }
         const pricing = pricingWithCoupon(db, program, values.coupon);
-        const user = createUser(db, { nama, waNormalized, passwordHash });
+        let referralCode = generateReferralCode();
+        while (getUserByReferralCode(db, referralCode)) referralCode = generateReferralCode();
+        const user = createUser(db, {
+          nama,
+          waNormalized,
+          passwordHash,
+          referralCode,
+          referredBy: referrer?.id ?? null,
+        });
         createEnrollment(db, {
           userId: user.id,
           programSlug: program.slug,
@@ -593,7 +689,13 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
         return fail("Pendaftaran gagal diproses. Nomor mungkin baru saja terdaftar, silakan coba masuk.");
       }
       const { token } = createUserSession(db, user.id);
-      return redirect("/dashboard?pesan=selamat-datang", { "set-cookie": userCookie(token, request) });
+      const headers = new Headers({
+        location: "/ajak-teman?baru=1",
+        ...SECURITY_HEADERS,
+      });
+      headers.append("set-cookie", userCookie(token, request));
+      headers.append("set-cookie", clearReferralCookie());
+      return new Response(null, { status: 302, headers });
     })
     .get("/masuk", ({ request }) => {
       if (getUserSession(db, request)) return redirect("/dashboard");
@@ -666,6 +768,21 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
           proofs: latestProofsByEnrollment(db),
           claims: claimsByEnrollment(db),
           certificates: certificatesByEnrollment(db),
+          referral: referralStats(db, session.user),
+        }),
+      );
+    })
+    .get("/ajak-teman", ({ request, query }) => {
+      const session = getUserSession(db, request);
+      if (!session) return redirect("/masuk");
+      const { published } = getContent(db);
+      return htmlResponse(
+        renderAjakTeman(published, {
+          user: session.user,
+          stats: referralStats(db, session.user),
+          origin: new URL(request.url).origin,
+          csrf: session.csrf,
+          baru: query.baru === "1",
         }),
       );
     })
@@ -681,6 +798,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
             enrollments: getEnrollmentsForUser(db, session.user.id),
             csrf: session.csrf,
             error,
+            referral: referralStats(db, session.user),
           }),
           status,
         );
@@ -813,7 +931,9 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
                             ? "Sertifikat diterbitkan dan tampil di dashboard peserta."
                             : query.pesan === "sertifikat-dicabut"
                               ? "Sertifikat peserta dicabut."
-                              : undefined;
+                              : query.pesan === "enrollment-dihapus"
+                                ? "Pendaftaran program peserta dihapus. Poin yang belum lunas dikembalikan."
+                                : undefined;
       const error =
         query.gagal === "password-pendek"
           ? "Password baru peserta minimal 8 karakter."
@@ -854,7 +974,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const claimMap = claimsByEnrollment(db);
       const certMap = certificatesByEnrollment(db);
       const lines = [
-        ["nama", "nomor_wa", "program", "harga_awal", "kupon", "potongan", "harga_final", "status_pembayaran", "status_bukti", "bonus_dipilih", "status_klaim_bonus", "nomor_sertifikat", "terakhir_diingatkan", "status_program", "status_akun", "tanggal_daftar", "tanggal_lunas"].join(","),
+        ["nama", "nomor_wa", "program", "harga_awal", "kupon", "potongan", "poin_dipakai", "harga_final", "status_pembayaran", "status_bukti", "bonus_dipilih", "status_klaim_bonus", "nomor_sertifikat", "kode_referral", "diajak_oleh_kode", "terakhir_diingatkan", "status_program", "status_akun", "tanggal_daftar", "tanggal_lunas"].join(","),
         ...rows.map((row) =>
           [
             csvCell(row.user_nama),
@@ -863,12 +983,15 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
             csvCell(row.original_price === null ? "Konsultasi" : row.original_price),
             csvCell(row.coupon_code),
             csvCell(row.discount_amount),
+            csvCell(row.points_used),
             csvCell(enrollmentFinalPrice(row) === null ? "Konsultasi" : enrollmentFinalPrice(row)),
             csvCell(row.payment_status === "paid" ? "Lunas" : "Belum lunas"),
             csvCell(proofMap.get(row.id)?.status ?? ""),
             csvCell(claimMap.get(row.id)?.bonus_name ?? ""),
             csvCell(claimMap.get(row.id)?.status ?? ""),
             csvCell(certMap.get(row.id)?.number ?? ""),
+            csvCell(row.referral_code),
+            csvCell(row.referrer_code),
             csvCell(row.last_reminded_at),
             csvCell(row.status),
             csvCell(row.user_status === "active" ? "Aktif" : "Nonaktif"),
@@ -894,7 +1017,14 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       }
       const enrollmentId = Number.parseInt(str(form, "enrollment_id") ?? "", 10);
       const paid = str(form, "paid") === "1";
-      if (Number.isFinite(enrollmentId)) setEnrollmentPaid(db, enrollmentId, paid);
+      if (Number.isFinite(enrollmentId)) {
+        const { published } = getContent(db);
+        const tx = db.transaction(() => {
+          setEnrollmentPaid(db, enrollmentId, paid);
+          syncReferralReward(db, enrollmentId, published.referral);
+        });
+        tx();
+      }
       return redirect(`/admin/peserta?pesan=${paid ? "lunas" : "belum-lunas"}`);
     })
     .post("/admin/peserta/status-akun", ({ request, body }) => {
@@ -936,7 +1066,13 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       }
       if (str(form, "confirm") !== "1") return redirect("/admin/peserta?gagal=konfirmasi");
       const userId = Number.parseInt(str(form, "user_id") ?? "", 10);
-      if (Number.isFinite(userId)) deleteUser(db, userId);
+      if (Number.isFinite(userId)) {
+        const tx = db.transaction(() => {
+          prepareDeleteUserReferral(db, userId);
+          deleteUser(db, userId);
+        });
+        tx();
+      }
       return redirect("/admin/peserta?pesan=akun-dihapus");
     })
 
@@ -1202,11 +1338,13 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const note = (str(form, "note") ?? "").trim().slice(0, 300);
       const now = new Date().toISOString();
       if (action === "approve") {
+        const { published } = getContent(db);
         const tx = db.transaction(() => {
           db.query(
             "UPDATE payment_proofs SET status = 'approved', admin_note = ?, reviewed_at = ? WHERE id = ?",
           ).run(note, now, proof.id);
           setEnrollmentPaid(db, proof.enrollment_id, true);
+          syncReferralReward(db, proof.enrollment_id, published.referral);
         });
         tx();
         return redirect("/admin/peserta?pesan=bukti-disetujui");
@@ -1258,6 +1396,85 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       if (!user) return redirect("/admin/peserta");
       issueCertificate(db, enrollment, user.nama);
       return redirect("/admin/peserta?pesan=sertifikat-terbit");
+    })
+    .post("/admin/peserta/hapus-enrollment", ({ request, body }) => {
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const form = (body ?? {}) as FormBody;
+      if (!originOk(request) || str(form, "csrf") !== session.csrf) {
+        return htmlResponse("Permintaan ditolak.", 403);
+      }
+      if (str(form, "confirm") !== "1") return redirect("/admin/peserta?gagal=konfirmasi");
+      const enrollmentId = Number.parseInt(str(form, "enrollment_id") ?? "", 10);
+      if (Number.isFinite(enrollmentId)) deleteEnrollment(db, enrollmentId);
+      return redirect("/admin/peserta?pesan=enrollment-dihapus");
+    })
+    .get("/admin/referral", ({ request, query }) => {
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const { published } = getContent(db);
+      const users = db
+        .query("SELECT * FROM users ORDER BY nama")
+        .all() as User[];
+      for (const user of users) ensureReferralCode(db, user);
+      const message =
+        query.pesan === "reward-dibatalkan"
+          ? "Reward referral dibatalkan dan poinnya ditarik sejauh belum ditukar."
+          : query.pesan === "poin-disesuaikan"
+            ? "Penyesuaian poin tersimpan dan terekam di riwayat peserta."
+            : undefined;
+      return htmlResponse(
+        renderAdminReferral(
+          published,
+          {
+            top: topReferrers(db),
+            rewards: recentRewards(db),
+            transactions: recentTransactions(db),
+            users,
+            totals: referralTotals(db),
+          },
+          {
+            csrf: session.csrf,
+            message,
+            error: typeof query.gagal === "string" ? query.gagal.slice(0, 300) : undefined,
+          },
+        ),
+      );
+    })
+    .post("/admin/referral/batalkan", ({ request, body }) => {
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const form = (body ?? {}) as FormBody;
+      if (!originOk(request) || str(form, "csrf") !== session.csrf) {
+        return htmlResponse("Permintaan ditolak.", 403);
+      }
+      const rewardId = Number.parseInt(str(form, "reward_id") ?? "", 10);
+      const note = (str(form, "note") ?? "").trim().slice(0, 300);
+      if (Number.isFinite(rewardId)) {
+        cancelReferralReward(db, rewardId, note || "Reward dibatalkan admin.");
+      }
+      return redirect("/admin/referral?pesan=reward-dibatalkan");
+    })
+    .post("/admin/referral/sesuaikan", ({ request, body }) => {
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const form = (body ?? {}) as FormBody;
+      if (!originOk(request) || str(form, "csrf") !== session.csrf) {
+        return htmlResponse("Permintaan ditolak.", 403);
+      }
+      const fail = (msg: string) => redirect(`/admin/referral?gagal=${encodeURIComponent(msg)}`);
+      const userId = Number.parseInt(str(form, "user_id") ?? "", 10);
+      const amount = Number.parseInt(str(form, "amount") ?? "", 10);
+      const note = (str(form, "note") ?? "").trim().slice(0, 300);
+      if (!Number.isFinite(userId) || !getUserById(db, userId)) return fail("Peserta tidak ditemukan.");
+      if (!note) return fail("Catatan penyesuaian poin wajib diisi.");
+      try {
+        adjustPoints(db, userId, amount, note);
+      } catch (err) {
+        return fail(err instanceof Error ? err.message : "Penyesuaian poin gagal.");
+      }
+      return redirect("/admin/referral?pesan=poin-disesuaikan");
     })
     .onError(({ code }) => {
       if (code === "NOT_FOUND") return htmlResponse(renderNotFound(), 404);

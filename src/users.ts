@@ -7,6 +7,8 @@ export interface User {
   password_hash: string;
   status: "active" | "disabled";
   created_at: string;
+  referral_code: string | null;
+  referred_by: number | null;
 }
 
 export interface Enrollment {
@@ -25,6 +27,7 @@ export interface Enrollment {
   final_price: number | null;
   completed_at: string | null;
   last_reminded_at: string | null;
+  points_used: number;
 }
 
 export interface ParticipantRow extends Enrollment {
@@ -32,6 +35,9 @@ export interface ParticipantRow extends Enrollment {
   wa_normalized: string;
   user_status: "active" | "disabled";
   user_created_at: string;
+  referral_code: string | null;
+  referred_by: number | null;
+  referrer_code: string | null;
 }
 
 /**
@@ -65,14 +71,28 @@ export function getUserById(db: Database, id: number): User | null {
 
 export function createUser(
   db: Database,
-  input: { nama: string; waNormalized: string; passwordHash: string },
+  input: {
+    nama: string;
+    waNormalized: string;
+    passwordHash: string;
+    referralCode?: string;
+    referredBy?: number | null;
+  },
 ): User {
   const now = new Date().toISOString();
   const result = db
     .query(
-      "INSERT INTO users (nama, wa_normalized, password_hash, status, created_at) VALUES (?, ?, ?, 'active', ?)",
+      `INSERT INTO users (nama, wa_normalized, password_hash, status, created_at, referral_code, referred_by)
+       VALUES (?, ?, ?, 'active', ?, ?, ?)`,
     )
-    .run(input.nama, input.waNormalized, input.passwordHash, now);
+    .run(
+      input.nama,
+      input.waNormalized,
+      input.passwordHash,
+      now,
+      input.referralCode ?? null,
+      input.referredBy ?? null,
+    );
   return getUserById(db, Number(result.lastInsertRowid))!;
 }
 
@@ -86,6 +106,7 @@ export function createEnrollment(
     couponCode?: string | null;
     discountAmount?: number;
     finalPrice?: number | null;
+    pointsUsed?: number;
   },
 ): Enrollment {
   const now = new Date().toISOString();
@@ -94,8 +115,8 @@ export function createEnrollment(
     .query(
       `INSERT INTO enrollments
          (user_id, program_slug, program_name, price, original_price, coupon_code,
-          discount_amount, final_price, status, payment_status, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_payment', 'unpaid', ?)`,
+          discount_amount, final_price, points_used, status, payment_status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_payment', 'unpaid', ?)`,
     )
     .run(
       input.userId,
@@ -106,6 +127,7 @@ export function createEnrollment(
       input.couponCode ?? null,
       input.discountAmount ?? 0,
       finalPrice,
+      input.pointsUsed ?? 0,
       now,
     );
   return db.query("SELECT * FROM enrollments WHERE id = ?").get(Number(result.lastInsertRowid)) as Enrollment;
@@ -162,8 +184,10 @@ export function listParticipants(db: Database, filter: ParticipantFilter = {}): 
   return db
     .query(
       `SELECT e.*, u.nama AS user_nama, u.wa_normalized, u.status AS user_status,
-              u.created_at AS user_created_at
+              u.created_at AS user_created_at, u.referral_code, u.referred_by,
+              ru.referral_code AS referrer_code
        FROM enrollments e JOIN users u ON u.id = e.user_id
+       LEFT JOIN users ru ON ru.id = u.referred_by
        WHERE ${where.join(" AND ")}
        ORDER BY e.created_at DESC, e.id DESC`,
     )
@@ -196,6 +220,14 @@ export function resetUserPassword(db: Database, userId: number, passwordHash: st
 }
 
 export function deleteUser(db: Database, userId: number): void {
+  // Urusan referral: peserta lain tidak lagi menunjuk ke akun ini,
+  // klik/riwayat poin/reward miliknya dibersihkan (reward untuk perekrut
+  // dibatalkan lebih dulu oleh prepareDeleteUserReferral di app).
+  db.query("UPDATE users SET referred_by = NULL WHERE referred_by = ?").run(userId);
+  db.query("DELETE FROM referral_clicks WHERE referrer_user_id = ?").run(userId);
+  db.query("DELETE FROM point_transactions WHERE user_id = ?").run(userId);
+  db.query("DELETE FROM referral_rewards WHERE referrer_user_id = ?").run(userId);
+  db.query("UPDATE referral_rewards SET referred_user_id = NULL WHERE referred_user_id = ?").run(userId);
   db.query("DELETE FROM user_sessions WHERE user_id = ?").run(userId);
   db.query(
     "DELETE FROM payment_proofs WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id = ?)",

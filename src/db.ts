@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { normalizeContent, seedContent, type SiteContent } from "./content";
+import { generateReferralCode } from "./referral";
 
 export function openDb(path: string): Database {
   if (path !== ":memory:") {
@@ -57,6 +58,7 @@ export function openDb(path: string): Database {
   `);
 
   migrateFase3(db);
+  migrateFase4(db);
   seedIfEmpty(db);
   return db;
 }
@@ -130,6 +132,62 @@ function migrateFase3(db: Database): void {
       updated_at TEXT NOT NULL
     );
   `);
+}
+
+/** Fase 4: referral ajak teman + poin. */
+function migrateFase4(db: Database): void {
+  addColumnIfMissing(db, "users", "referral_code", "TEXT");
+  addColumnIfMissing(db, "users", "referred_by", "INTEGER REFERENCES users(id) ON DELETE SET NULL");
+  addColumnIfMissing(db, "enrollments", "points_used", "INTEGER NOT NULL DEFAULT 0");
+  db.exec(`
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_referral_code
+      ON users (referral_code) WHERE referral_code IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS referral_clicks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      referrer_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      clicked_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_referral_clicks_referrer ON referral_clicks (referrer_user_id);
+    CREATE TABLE IF NOT EXISTS referral_rewards (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      referrer_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      referred_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+      enrollment_id INTEGER REFERENCES enrollments(id) ON DELETE SET NULL,
+      amount INTEGER NOT NULL,
+      percent INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'cancelled')),
+      created_at TEXT NOT NULL,
+      cancelled_at TEXT,
+      cancel_note TEXT NOT NULL DEFAULT ''
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_rewards_active_enrollment
+      ON referral_rewards (enrollment_id) WHERE status = 'active' AND enrollment_id IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS point_transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('reward', 'redeem', 'refund', 'cancel', 'adjust')),
+      amount INTEGER NOT NULL,
+      enrollment_id INTEGER REFERENCES enrollments(id) ON DELETE SET NULL,
+      reward_id INTEGER REFERENCES referral_rewards(id) ON DELETE SET NULL,
+      note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_point_tx_user ON point_transactions (user_id, id);
+  `);
+  // Backfill kode referral peserta lama.
+  const missing = db
+    .query("SELECT id FROM users WHERE referral_code IS NULL OR referral_code = ''")
+    .all() as { id: number }[];
+  for (const row of missing) {
+    for (let attempt = 0; attempt < 20; attempt++) {
+      try {
+        db.query("UPDATE users SET referral_code = ? WHERE id = ?").run(generateReferralCode(), row.id);
+        break;
+      } catch {
+        // Bentrok kode acak; coba lagi.
+      }
+    }
+  }
 }
 
 /** Seed hanya jika tabel kosong. Restart tidak pernah menimpa editan admin. */

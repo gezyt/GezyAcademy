@@ -52,7 +52,7 @@ export function header(content: SiteContent, opts: { loggedIn?: boolean } = {}):
     <a href="/#bonus">Bonus Aplikasi</a>
     <a href="/#cara-belajar">Cara Belajar</a>
     <a href="/#faq">FAQ</a>
-    ${opts.loggedIn ? `<a href="/dashboard">Dashboard Saya</a>` : `<a href="/masuk">Masuk</a>`}
+    ${opts.loggedIn ? `<a href="/dashboard">Dashboard Saya</a><a href="/ajak-teman">Ajak Teman</a>` : `<a href="/masuk">Masuk</a>`}
   </nav>
   <a class="btn btn-primary btn-small header-cta" href="/#level">${esc(content.hero.ctaText)}</a>
 </header>`;

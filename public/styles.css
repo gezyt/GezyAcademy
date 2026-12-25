@@ -539,3 +539,26 @@ p { margin: 0 0 1em; }
   .certificate { box-shadow: none; }
   .certificate-inner { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Fase 4: referral ajak teman + poin */
+.referral-inner { max-width: 960px; }
+.referral-card textarea, .referral-link-row input {
+  width: 100%; padding: 0.85rem 1rem; border-radius: 12px;
+  border: 1px solid var(--glass-border); background: rgba(7,11,36,0.55);
+  color: var(--ink); font: inherit;
+}
+.referral-link-row { display: flex; gap: 0.7rem; flex-wrap: wrap; }
+.referral-link-row input { flex: 1 1 280px; font-weight: 700; }
+.share-grid { display: flex; flex-wrap: wrap; gap: 0.7rem; margin: 0.8rem 0 1.4rem; }
+.referral-stats { margin-bottom: 0; }
+.point-plus { color: #9ff5d8; font-weight: 800; white-space: nowrap; }
+.point-minus { color: #ffb4b4; font-weight: 800; white-space: nowrap; }
+.referral-preview {
+  margin-top: 0.8rem; padding: 1rem 1.2rem; border-radius: 14px;
+  background: rgba(124,92,255,0.10); border: 1px dashed rgba(167,139,250,0.55);
+}
+.referral-preview p { margin: 0.4rem 0 0; white-space: pre-wrap; }
+@media (max-width: 640px) {
+  .share-grid .btn { flex: 1 1 42%; }
+  .referral-link-row .btn { width: 100%; }
+}
