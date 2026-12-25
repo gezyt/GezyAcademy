@@ -1,4 +1,5 @@
-import { LIMITS, sortedFaqs, sortedPrograms, type SiteContent } from "./content";
+import { formatRupiah, LIMITS, sortedFaqs, sortedPrograms, type SiteContent } from "./content";
+import { displayWa, formatTanggal, type ParticipantRow } from "./users";
 import { esc } from "./render";
 
 function adminLayout(title: string, body: string): string {
@@ -82,6 +83,10 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
       ${field("Deskripsi", textArea(`prog_${i}_description`, p.description, LIMITS.description))}
       ${field("Fitur / materi (satu per baris)", textArea(`prog_${i}_features`, p.features.join("\n"), LIMITS.featureLine * LIMITS.maxFeatures, 6))}
       ${field("Catatan bonus (opsional)", textInput(`prog_${i}_bonus`, p.bonusNote, LIMITS.bonusNote))}
+      <div class="form-grid">
+        ${field("Tautan kelas live Meet/Zoom (privat)", textInput(`prog_${i}_class_link`, p.classLink, LIMITS.classLink), "Hanya tampil di dashboard peserta yang sudah lunas. Kosongkan bila belum ada.")}
+        ${field("Tautan LMS (privat)", textInput(`prog_${i}_lms_link`, p.lmsLink, LIMITS.classLink), "Hanya tampil di dashboard peserta yang sudah lunas. Kosongkan bila belum ada.")}
+      </div>
       <label class="check-field"><input type="checkbox" name="prog_${i}_highlight" value="1" ${p.highlight ? "checked" : ""}> Tonjolkan kartu ini</label>
     </fieldset>`,
     )
@@ -137,6 +142,7 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
       }
     </p>
     <div class="admin-actions">
+      <a class="btn btn-ghost" href="/admin/peserta">Peserta</a>
       <a class="btn btn-ghost" href="/?pratinjau=1" target="_blank" rel="noopener">Pratinjau Draft</a>
       <form method="post" action="/admin/terbitkan">
         <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
@@ -193,7 +199,7 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
       <section class="admin-section">
         <h2>Pengaturan</h2>
         ${field("Nomor WhatsApp admin (kosongkan untuk menyembunyikan tombol WA)", textInput("settings_wa", content.settings.adminWhatsapp, LIMITS.adminWhatsapp), "Contoh format: 62812xxxxxxx. Nomor ini akan tampil sebagai tautan publik.")}
-        ${field("Info pembayaran (tampil di halaman daftar)", textArea("settings_payment", content.settings.paymentInfo, LIMITS.paymentInfo))}
+        ${field("Info pembayaran (tampil di dashboard peserta)", textArea("settings_payment", content.settings.paymentInfo, LIMITS.paymentInfo))}
         ${field("Pengumuman di atas halaman (kosongkan untuk menyembunyikan)", textInput("settings_announcement", content.settings.announcement, LIMITS.announcement))}
       </section>
 
@@ -204,4 +210,121 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
     </form>
   </main>`;
   return adminLayout("Isi Penawaran", body);
+}
+
+export interface PesertaFilterView {
+  q: string;
+  program: string;
+  status: string;
+}
+
+export function renderAdminPeserta(
+  content: SiteContent,
+  rows: ParticipantRow[],
+  opts: { csrf: string; filter: PesertaFilterView; message?: string; error?: string },
+): string {
+  const programs = sortedPrograms(content);
+  const csvParams = new URLSearchParams();
+  if (opts.filter.q) csvParams.set("q", opts.filter.q);
+  if (opts.filter.program) csvParams.set("program", opts.filter.program);
+  if (opts.filter.status) csvParams.set("status", opts.filter.status);
+  const csvHref = `/admin/peserta.csv${csvParams.toString() ? `?${csvParams.toString()}` : ""}`;
+
+  const rowHtml = rows
+    .map((row) => {
+      const paid = row.payment_status === "paid";
+      return `<tr>
+        <td data-label="Peserta">
+          <strong>${esc(row.user_nama)}</strong><br>
+          <span class="table-muted">${esc(displayWa(row.wa_normalized))}</span>
+          ${row.user_status === "disabled" ? `<br><span class="status-badge is-disabled">Akun nonaktif</span>` : ""}
+        </td>
+        <td data-label="Program">${esc(row.program_name)}</td>
+        <td data-label="Harga">${row.price === null ? "Konsultasi" : esc(formatRupiah(row.price))}</td>
+        <td data-label="Status bayar">
+          ${paid ? `<span class="status-badge is-paid">Lunas</span>` : `<span class="status-badge is-unpaid">${row.price === null ? "Menunggu konsultasi" : "Belum lunas"}</span>`}
+          ${row.paid_at ? `<br><span class="table-muted">${esc(formatTanggal(row.paid_at))}</span>` : ""}
+        </td>
+        <td data-label="Terdaftar">${esc(formatTanggal(row.created_at))}</td>
+        <td data-label="Aksi" class="participant-actions">
+          <form method="post" action="/admin/peserta/lunas">
+            <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
+            <input type="hidden" name="enrollment_id" value="${row.id}">
+            <input type="hidden" name="paid" value="${paid ? "0" : "1"}">
+            <button class="btn ${paid ? "btn-ghost" : "btn-primary"} btn-small" type="submit">${paid ? "Tandai Belum Lunas" : "Tandai Lunas"}</button>
+          </form>
+          <form method="post" action="/admin/peserta/status-akun">
+            <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
+            <input type="hidden" name="user_id" value="${row.user_id}">
+            <input type="hidden" name="status" value="${row.user_status === "disabled" ? "active" : "disabled"}">
+            <button class="btn btn-ghost btn-small" type="submit">${row.user_status === "disabled" ? "Aktifkan Akun" : "Nonaktifkan Akun"}</button>
+          </form>
+          <details class="participant-more">
+            <summary>Reset password / hapus</summary>
+            <form method="post" action="/admin/peserta/reset-password" class="admin-form compact-form">
+              <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
+              <input type="hidden" name="user_id" value="${row.user_id}">
+              <label class="form-field"><span>Password baru peserta (minimal 8 karakter)</span>
+                <input type="text" name="password_new" minlength="8" maxlength="128" autocomplete="off" required>
+              </label>
+              <button class="btn btn-ghost btn-small" type="submit">Reset Password</button>
+              <small>Sesi login peserta yang lama langsung dicabut. Sampaikan password baru ini ke peserta lewat jalur aman.</small>
+            </form>
+            <form method="post" action="/admin/peserta/hapus" class="admin-form compact-form danger-zone">
+              <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
+              <input type="hidden" name="user_id" value="${row.user_id}">
+              <label class="check-field"><input type="checkbox" name="confirm" value="1" required> Saya yakin menghapus akun ${esc(row.user_nama)} (${esc(displayWa(row.wa_normalized))}) beserta semua programnya</label>
+              <button class="btn btn-danger btn-small" type="submit">Hapus Akun Peserta</button>
+            </form>
+          </details>
+        </td>
+      </tr>`;
+    })
+    .join("");
+
+  const body = `<header class="site-header admin-header">
+    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a>
+    <span class="admin-title">Panel Admin — Peserta</span>
+    <form method="post" action="/admin/logout">
+      <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
+      <button class="btn btn-ghost btn-small" type="submit">Keluar</button>
+    </form>
+  </header>
+  <main class="admin-main admin-main-wide">
+    ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
+    ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
+    <div class="admin-actions">
+      <a class="btn btn-ghost" href="/admin">Isi Penawaran</a>
+      <a class="btn btn-primary" href="${esc(csvHref)}">Ekspor CSV</a>
+    </div>
+    <form method="get" action="/admin/peserta" class="participant-filter">
+      <label class="form-field"><span>Cari nama atau nomor WA</span>
+        <input type="search" name="q" value="${esc(opts.filter.q)}" maxlength="80" placeholder="Nama atau 0812…">
+      </label>
+      <label class="form-field"><span>Program</span>
+        <select name="program">
+          <option value="">Semua program</option>
+          ${programs.map((p) => `<option value="${esc(p.slug)}" ${opts.filter.program === p.slug ? "selected" : ""}>${esc(p.name)}</option>`).join("")}
+        </select>
+      </label>
+      <label class="form-field"><span>Status bayar</span>
+        <select name="status">
+          <option value="">Semua status</option>
+          <option value="unpaid" ${opts.filter.status === "unpaid" ? "selected" : ""}>Belum lunas</option>
+          <option value="paid" ${opts.filter.status === "paid" ? "selected" : ""}>Lunas</option>
+        </select>
+      </label>
+      <button class="btn btn-primary" type="submit">Saring</button>
+    </form>
+    <p class="table-muted">${rows.length} baris peserta/program ditampilkan.</p>
+    ${
+      rows.length
+        ? `<div class="table-wrap"><table class="participant-table">
+            <thead><tr><th>Peserta</th><th>Program</th><th>Harga</th><th>Status bayar</th><th>Terdaftar</th><th>Aksi</th></tr></thead>
+            <tbody>${rowHtml}</tbody>
+          </table></div>`
+        : `<article class="glass daftar-card"><p>Belum ada peserta yang cocok dengan saringan ini.</p></article>`
+    }
+  </main>`;
+  return adminLayout("Peserta", body);
 }

@@ -2,7 +2,7 @@
 
 Aplikasi web penawaran program pelatihan pemanfaatan Muse dan membangun aplikasi, untuk guru dan umum. Belajar online/live lewat Google Meet/Zoom dengan materi dan tugas di LMS.
 
-Versi **0.1.0 — Fase 1**: landing page penawaran + fondasi panel admin untuk mengubah isi penawaran. Akun peserta, verifikasi WhatsApp, dan pembayaran menyusul pada Fase 2–3.
+Versi **0.2.0 — Fase 2**: landing page penawaran, panel admin pengelola isi, akun peserta (nomor WhatsApp sebagai username, password dibuat sendiri, tanpa verifikasi WA/OTP), dashboard peserta, dan admin peserta. Pembayaran masih manual: peserta membayar lalu konfirmasi ke admin, admin menandai lunas di panel.
 
 ## Teknologi
 
@@ -21,7 +21,7 @@ bun install
 GEZY_ACADEMY_ADMIN_PASSWORD='kata-sandi-kuat-pilihan-anda' bun run dev
 ```
 
-Buka <http://localhost:3010> untuk halaman penawaran dan <http://localhost:3010/admin> untuk panel admin.
+Buka <http://localhost:3010> untuk halaman penawaran, <http://localhost:3010/daftar> untuk pendaftaran peserta, <http://localhost:3010/masuk> untuk peserta masuk, dan <http://localhost:3010/admin> untuk panel admin.
 
 Catatan:
 
@@ -33,10 +33,22 @@ Catatan:
 
 Lihat `.env.example` untuk daftar variabel lingkungan.
 
+## Alur peserta
+
+1. Peserta membuka `/daftar`, mengisi nama, nomor WhatsApp, memilih program, dan membuat password sendiri (minimal 8 karakter).
+2. Nomor WhatsApp langsung menjadi username (format tampil `08…`; `628…` dan `+628…` dianggap nomor yang sama). Akun langsung aktif dan peserta langsung masuk ke `/dashboard`. Tidak ada verifikasi WA/OTP.
+3. Di dashboard peserta melihat program, harga saat mendaftar, status pembayaran, info pembayaran dari admin, dan tombol konfirmasi pembayaran via WhatsApp admin (bila nomor admin diisi).
+4. Setelah admin menandai lunas, tautan kelas live (Meet/Zoom) dan LMS tampil di dashboard peserta. Tautan itu tidak tampil di halaman publik dan tidak tampil sebelum lunas.
+5. Peserta bisa menambah program lain dari dashboard tanpa membuat akun lagi, mengganti password, dan keluar. Lupa password dibantu admin lewat reset password di panel admin.
+
+## Admin peserta
+
+Di `/admin/peserta` admin bisa mencari peserta (nama/nomor), menyaring per program dan status bayar, menandai lunas/belum lunas, menonaktifkan/mengaktifkan akun, mereset password peserta (sesi lama peserta dicabut), menghapus akun peserta dengan konfirmasi (misalnya nomor dipakai orang lain), dan mengekspor CSV peserta.
+
 ## Cara admin mengubah isi penawaran
 
 1. Masuk ke `/admin` dengan kata sandi admin.
-2. Ubah hero, promo, program/level/paket (nama, deskripsi, fitur, harga, jadwal, kuota, status, urutan), katalog bonus, FAQ, dan pengaturan (nomor WhatsApp admin, info pembayaran, pengumuman).
+2. Ubah hero, promo, program/level/paket (nama, deskripsi, fitur, harga, jadwal, kuota, status, urutan, tautan kelas live dan LMS yang bersifat privat), katalog bonus, FAQ, dan pengaturan (nomor WhatsApp admin, info pembayaran, pengumuman). Perubahan harga hanya berlaku untuk pendaftar baru; tagihan peserta lama tetap memakai harga saat mereka mendaftar.
 3. Klik **Simpan sebagai Draft**. Halaman publik belum berubah.
 4. Klik **Pratinjau Draft** untuk melihat hasilnya seperti pengunjung.
 5. Klik **Terbitkan Draft** agar pengunjung melihat versi baru.
@@ -53,11 +65,13 @@ gezy-academy/
 │   └── app.js            # partikel lavender di hero (hemat gerak)
 ├── src/
 │   ├── index.ts          # titik masuk server
-│   ├── app.ts            # route Elysia, login admin, validasi form
+│   ├── app.ts            # route Elysia, login admin/peserta, validasi form
 │   ├── content.ts        # model konten + isi awal (seed)
-│   ├── db.ts             # bun:sqlite: konten draft/terbit, sesi admin
-│   ├── render.ts         # landing page + halaman daftar
-│   └── admin-render.ts   # panel admin
+│   ├── db.ts             # bun:sqlite: konten draft/terbit, sesi, peserta
+│   ├── users.ts          # normalisasi WA, peserta, enrollment
+│   ├── render.ts         # landing page
+│   ├── user-render.ts    # daftar, masuk, dashboard peserta
+│   └── admin-render.ts   # panel admin isi penawaran + peserta
 └── tests/
     └── app.test.ts       # tes otomatis (bun test)
 ```
@@ -72,8 +86,7 @@ gezy-academy/
 
 ## Catatan fase berikutnya
 
-- **Fase 2:** akun peserta (nomor WhatsApp sebagai username, password dibuat sendiri), verifikasi WhatsApp, dashboard peserta.
-- **Fase 3:** admin peserta, status pembayaran manual, ekspor data peserta.
+- **Fase 3:** penyempurnaan pembayaran manual dan operasional batch (jadwal, kuota, katalog bonus final).
 - **Fase 4:** uji menyeluruh dan checklist deploy ke VPS.
 
 Gezy Academy adalah pelatihan independen dan bukan program resmi Meta.

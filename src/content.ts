@@ -16,6 +16,9 @@ export interface Program {
   order: number;
   highlight: boolean;
   bonusNote: string;
+  /** Tautan privat: hanya tampil di dashboard peserta yang sudah lunas. */
+  classLink: string;
+  lmsLink: string;
 }
 
 export interface BonusApp {
@@ -66,6 +69,7 @@ export const LIMITS = {
   maxFeatures: 12,
   scheduleText: 160,
   bonusNote: 240,
+  classLink: 500,
   bonusName: 80,
   bonusDescription: 400,
   category: 60,
@@ -111,6 +115,8 @@ export function seedContent(): SiteContent {
         order: 1,
         highlight: false,
         bonusNote: "",
+        classLink: "",
+        lmsLink: "",
       },
       {
         slug: "level-2-ngobrol-jadi-aplikasi",
@@ -135,6 +141,8 @@ export function seedContent(): SiteContent {
         order: 2,
         highlight: false,
         bonusNote: "",
+        classLink: "",
+        lmsLink: "",
       },
       {
         slug: "level-3-bangun-ekosistem",
@@ -158,6 +166,8 @@ export function seedContent(): SiteContent {
         order: 3,
         highlight: false,
         bonusNote: "Bonus: pilih 1 aplikasi Gezy siap pakai dan siap oprek dari katalog bonus.",
+        classLink: "",
+        lmsLink: "",
       },
       {
         slug: "paket-lengkap-3-level",
@@ -180,6 +190,8 @@ export function seedContent(): SiteContent {
         order: 4,
         highlight: true,
         bonusNote: "Bonus aplikasi Gezy tetap dapat, sama seperti Level 3.",
+        classLink: "",
+        lmsLink: "",
       },
       {
         slug: "mentoring-proyek",
@@ -201,6 +213,8 @@ export function seedContent(): SiteContent {
         order: 5,
         highlight: false,
         bonusNote: "",
+        classLink: "",
+        lmsLink: "",
       },
     ],
     bonusCatalog: [
@@ -288,6 +302,15 @@ export function seedContent(): SiteContent {
       announcement: "",
     },
   };
+}
+
+/** Lengkapi kolom baru pada konten lama (database Fase 1) agar tidak rusak. */
+export function normalizeContent(content: SiteContent): SiteContent {
+  for (const program of content.programs ?? []) {
+    program.classLink = typeof program.classLink === "string" ? program.classLink : "";
+    program.lmsLink = typeof program.lmsLink === "string" ? program.lmsLink : "";
+  }
+  return content;
 }
 
 export function formatRupiah(value: number | null): string {

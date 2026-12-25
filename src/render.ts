@@ -23,7 +23,7 @@ export function waLink(adminWhatsapp: string, text: string): string | null {
   return `https://wa.me/${normalized}?text=${encodeURIComponent(text)}`;
 }
 
-function layout(title: string, body: string, opts: { preview?: boolean } = {}): string {
+export function layout(title: string, body: string, opts: { preview?: boolean } = {}): string {
   return `<!doctype html>
 <html lang="id">
 <head>
@@ -41,7 +41,7 @@ ${body}
 </html>`;
 }
 
-function header(content: SiteContent): string {
+export function header(content: SiteContent, opts: { loggedIn?: boolean } = {}): string {
   return `<header class="site-header">
   <a class="brand" href="/">
     <span class="brand-mark" aria-hidden="true">G</span>
@@ -52,12 +52,13 @@ function header(content: SiteContent): string {
     <a href="/#bonus">Bonus Aplikasi</a>
     <a href="/#cara-belajar">Cara Belajar</a>
     <a href="/#faq">FAQ</a>
+    ${opts.loggedIn ? `<a href="/dashboard">Dashboard Saya</a>` : `<a href="/masuk">Masuk</a>`}
   </nav>
   <a class="btn btn-primary btn-small header-cta" href="/#level">${esc(content.hero.ctaText)}</a>
 </header>`;
 }
 
-function footer(content: SiteContent): string {
+export function footer(content: SiteContent): string {
   const wa = waLink(content.settings.adminWhatsapp, "Halo admin Gezy Academy, saya ingin bertanya tentang pelatihan.");
   return `<footer class="site-footer">
   <div class="footer-inner">
@@ -91,7 +92,7 @@ function programButton(content: SiteContent, program: Program): string {
   return `<a class="btn ${program.highlight ? "btn-primary" : "btn-ghost"}" href="/daftar?level=${encodeURIComponent(program.slug)}">${label}</a>`;
 }
 
-function priceHtml(program: Program): string {
+export function priceHtml(program: Program): string {
   if (program.price === null) {
     return `<div class="price"><span class="price-now">Konsultasi</span><span class="price-note">harga disepakati via WhatsApp</span></div>`;
   }
@@ -127,7 +128,7 @@ const PROOF_APPS = [
   { name: "GezyBrand", desc: "Situs profil dan katalog produk dengan panel admin sendiri." },
 ];
 
-export function renderLanding(content: SiteContent, opts: { preview?: boolean } = {}): string {
+export function renderLanding(content: SiteContent, opts: { preview?: boolean; loggedIn?: boolean } = {}): string {
   const programs = sortedPrograms(content);
   const mainPrograms = programs.filter((p) => p.kind !== "mentoring");
   const mentoring = programs.find((p) => p.kind === "mentoring");
@@ -139,7 +140,7 @@ export function renderLanding(content: SiteContent, opts: { preview?: boolean } 
   const wa = waLink(content.settings.adminWhatsapp, "Halo admin Gezy Academy, saya ingin bertanya tentang pelatihan.");
 
   const body = `
-${header(content)}
+${header(content, { loggedIn: opts.loggedIn })}
 <main>
   ${content.settings.announcement ? `<div class="announcement">${esc(content.settings.announcement)}</div>` : ""}
   <section class="hero">
@@ -321,62 +322,6 @@ ${footer(content)}
   <a class="btn btn-primary" href="#level">${esc(content.hero.ctaText)}</a>
 </div>`;
   return layout("Gezy Academy — Dari Ngobrol, Jadi Aplikasi", body, opts);
-}
-
-export function renderDaftar(content: SiteContent, slug: string | null): string {
-  const programs = sortedPrograms(content);
-  const program = programs.find((p) => p.slug === slug) ?? null;
-  const wa = program
-    ? waLink(
-        content.settings.adminWhatsapp,
-        `Halo admin Gezy Academy, saya ingin mendaftar ${program.name} (${formatRupiah(program.price)}). Mohon info langkah berikutnya.`,
-      )
-    : waLink(content.settings.adminWhatsapp, "Halo admin Gezy Academy, saya ingin mendaftar pelatihan.");
-
-  const summary = program
-    ? `<article class="glass daftar-card">
-        <p class="hero-badge">Pilihan Anda</p>
-        <h1>${esc(program.name)}</h1>
-        <p class="program-tagline">${esc(program.tagline)}</p>
-        ${priceHtml(program)}
-        <ul class="check-list">${program.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
-        ${program.bonusNote ? `<p class="bonus-note">${esc(program.bonusNote)}</p>` : ""}
-        <p class="program-meta">${esc(program.scheduleText)}${program.quota ? ` · Kuota ${esc(program.quota)} peserta` : ""}</p>
-      </article>`
-    : `<article class="glass daftar-card">
-        <h1>Pilih level dulu</h1>
-        <p>Level yang Anda tuju belum dipilih. Silakan pilih salah satu program berikut.</p>
-        <div class="hero-levels">
-          ${programs
-            .map(
-              (p) => `<a class="hero-level" href="/daftar?level=${encodeURIComponent(p.slug)}"><span class="hero-level-name">${esc(p.name)}</span><span class="hero-level-price">${esc(formatRupiah(p.price))}</span></a>`,
-            )
-            .join("")}
-        </div>
-      </article>`;
-
-  const body = `
-${header(content)}
-<main class="daftar-main">
-  <div class="daftar-inner">
-    ${summary}
-    <article class="glass daftar-card">
-      <h2>Pendaftaran online dibuka segera</h2>
-      <p>Formulir pendaftaran online Gezy Academy sedang disiapkan. Nantinya Anda mendaftar memakai nomor WhatsApp sebagai username, membuat password sendiri, lalu memverifikasi nomor WhatsApp Anda.</p>
-      ${
-        content.settings.paymentInfo
-          ? `<h3>Info pembayaran</h3><p>${esc(content.settings.paymentInfo)}</p>`
-          : `<p>Info pembayaran akan disampaikan admin setelah pendaftaran dibuka.</p>`
-      }
-      <div class="hero-actions">
-        ${wa ? `<a class="btn btn-wa btn-large" href="${esc(wa)}" rel="noopener">Daftar via WhatsApp Admin</a>` : ""}
-        <a class="btn btn-ghost btn-large" href="/#level">Kembali ke Pilihan Level</a>
-      </div>
-    </article>
-  </div>
-</main>
-${footer(content)}`;
-  return layout(program ? `Daftar ${program.name} — Gezy Academy` : "Daftar — Gezy Academy", body);
 }
 
 export function renderNotFound(): string {

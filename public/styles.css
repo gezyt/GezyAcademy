@@ -394,3 +394,77 @@ p { margin: 0 0 1em; }
   .btn { transition: none; }
   .btn:hover { transform: none; }
 }
+
+/* Peserta: daftar, masuk, dashboard */
+.narrow-form { max-width: 560px; }
+.dashboard-main { padding: clamp(1.6rem, 5vw, 3rem) clamp(1rem, 4vw, 3rem) 4rem; }
+.dashboard-inner { max-width: 1100px; margin: 0 auto; display: grid; gap: 1.6rem; }
+.dashboard-head {
+  display: flex; justify-content: space-between; align-items: flex-start; gap: 1.2rem; flex-wrap: wrap;
+}
+.dashboard-head h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); margin: 0.4rem 0 0.2rem; }
+.dashboard-announcement { border-radius: 14px; }
+.dashboard-section-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.dashboard-section-head h2 { margin: 0; }
+.enrollment-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.3rem; }
+.enrollment-card { padding: 1.6rem; display: flex; flex-direction: column; }
+.enrollment-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.8rem; }
+.enrollment-head h3 { margin: 0; }
+.enrollment-price { font-size: 1.5rem; font-weight: 900; margin: 0.6rem 0 0.2rem; }
+.status-badge {
+  flex: 0 0 auto; padding: 0.2rem 0.75rem; border-radius: 999px;
+  font-size: 0.82rem; font-weight: 800; white-space: nowrap;
+}
+.status-badge.is-paid {
+  background: rgba(63,224,176,0.16); border: 1px solid rgba(63,224,176,0.55); color: #9ff5d8;
+}
+.status-badge.is-unpaid {
+  background: rgba(255,138,61,0.16); border: 1px solid rgba(255,138,61,0.6); color: #ffd9b8;
+}
+.status-badge.is-disabled {
+  background: rgba(255,90,90,0.14); border: 1px solid rgba(255,120,120,0.6); color: #ffc9c9;
+}
+.payment-box {
+  margin-top: 1rem; padding: 1.1rem; border-radius: 14px;
+  background: rgba(255,138,61,0.08); border: 1px dashed rgba(255,138,61,0.5);
+}
+.payment-box h4 { margin: 0 0 0.5rem; }
+.class-links { display: flex; flex-wrap: wrap; gap: 0.8rem; margin-top: 1rem; }
+.password-card { max-width: 560px; }
+
+/* Admin peserta */
+.admin-main-wide { max-width: 1240px; }
+.participant-filter {
+  display: grid; grid-template-columns: 1.4fr 1fr 1fr auto; gap: 1rem; align-items: end;
+  margin-bottom: 1rem;
+}
+.table-wrap { overflow-x: auto; border: 1px solid var(--glass-border); border-radius: var(--radius); background: var(--glass); }
+.participant-table { width: 100%; border-collapse: collapse; min-width: 880px; }
+.participant-table th, .participant-table td {
+  padding: 0.9rem 1rem; text-align: left; vertical-align: top;
+  border-bottom: 1px solid rgba(196,181,253,0.16);
+}
+.participant-table th { color: var(--muted); font-size: 0.88rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.table-muted { color: var(--muted); font-size: 0.92rem; }
+.participant-actions { display: grid; gap: 0.55rem; min-width: 210px; }
+.participant-actions form { margin: 0; }
+.participant-more summary { cursor: pointer; font-weight: 700; color: #bcd3ff; }
+.compact-form { margin-top: 0.8rem; }
+.danger-zone { border-top: 1px dashed rgba(255,120,120,0.5); padding-top: 0.9rem; }
+.btn-danger { background: linear-gradient(135deg, #ff7a7a, #e5484d); color: #2b0505; }
+
+@media (max-width: 900px) {
+  .participant-filter { grid-template-columns: 1fr; }
+  .participant-table { min-width: 0; }
+  .participant-table thead { display: none; }
+  .participant-table tr { display: block; padding: 0.6rem 0; border-bottom: 1px solid rgba(196,181,253,0.25); }
+  .participant-table td { display: block; border-bottom: none; padding: 0.45rem 1rem; }
+  .participant-table td::before {
+    content: attr(data-label); display: block;
+    color: var(--muted); font-size: 0.78rem; font-weight: 800;
+    text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.2rem;
+  }
+}
