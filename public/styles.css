@@ -468,3 +468,74 @@ p { margin: 0 0 1em; }
     text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.2rem;
   }
 }
+
+/* Fase 3: bukti bayar, klaim bonus, sertifikat, kupon, ringkasan */
+.status-badge.is-review {
+  background: rgba(147,197,253,0.16); border: 1px solid rgba(147,197,253,0.55); color: #bfdbfe;
+}
+.unpaid-banner {
+  background: linear-gradient(90deg, rgba(255,138,61,.28), rgba(255,106,26,.18));
+  border: 1px solid rgba(255,138,61,.75); color: #ffe4c7;
+  border-radius: 14px; padding: 1rem 1.2rem; font-weight: 600;
+}
+.proof-box, .bonus-claim-box, .certificate-box {
+  margin-top: 1rem; padding: 1.1rem; border-radius: 14px;
+  background: rgba(124,92,255,0.10); border: 1px solid rgba(167,139,250,0.45);
+}
+.proof-box h4, .bonus-claim-box h4, .certificate-box h4 { margin: 0 0 0.6rem; }
+.inline-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.summary-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1.1rem; margin-bottom: 2.2rem;
+}
+.summary-card { padding: 1.3rem; display: grid; gap: 0.35rem; }
+.summary-card span { color: var(--muted); font-weight: 700; font-size: 0.92rem; }
+.summary-card strong { font-size: 1.7rem; line-height: 1.15; }
+
+.certificate-main { max-width: 1100px; margin: 0 auto; padding: 2rem clamp(1rem, 4vw, 2rem) 4rem; display: grid; gap: 1rem; }
+.certificate-actions { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.certificate {
+  border-radius: 24px; padding: 10px;
+  background: linear-gradient(135deg, var(--violet), var(--blue) 55%, var(--orange));
+  box-shadow: var(--shadow);
+}
+.certificate-inner {
+  border-radius: 16px; text-align: center;
+  padding: clamp(2rem, 6vw, 4rem);
+  background:
+    radial-gradient(700px 380px at 85% -10%, rgba(255,138,61,.25), transparent 60%),
+    radial-gradient(700px 420px at -10% 0%, rgba(124,92,255,.4), transparent 60%),
+    linear-gradient(180deg, #0d1233, #070b24);
+  border: 1px solid rgba(196,181,253,.35);
+}
+.certificate.is-revoked .certificate-inner { filter: grayscale(0.7); opacity: 0.82; }
+.certificate-brand { justify-content: center; margin-bottom: 1.6rem; }
+.certificate-kicker {
+  text-transform: uppercase; letter-spacing: 0.28em; font-weight: 800; color: #fdba74;
+  margin: 0 0 1.2rem;
+}
+.certificate-lead { color: var(--muted); margin: 0.4rem 0; }
+.certificate-name {
+  font-size: clamp(2rem, 5.5vw, 3.6rem); font-weight: 900; margin: 0.3rem 0;
+  color: #f4f2ff;
+  text-shadow: 0 2px 24px rgba(124,92,255,.65);
+}
+.certificate-program { font-size: clamp(1.3rem, 3.4vw, 2rem); color: #e6e2ff; }
+.certificate-meta { color: var(--muted); margin-top: 1.6rem; }
+.certificate-verify { color: var(--muted); font-size: 0.92rem; }
+.certificate-sign {
+  display: flex; justify-content: space-between; align-items: end;
+  margin-top: 2.6rem; text-align: center;
+}
+.certificate-sign div { display: grid; gap: 0.15rem; min-width: 180px; }
+.certificate-sign strong { font-size: 1.25rem; border-top: 1px solid rgba(196,181,253,.5); padding-top: 0.6rem; }
+.certificate-sign small { color: var(--muted); }
+
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  body { background: #fff; padding: 0; }
+  .no-print, .certificate-actions { display: none !important; }
+  .certificate-main { padding: 0; max-width: none; }
+  .certificate { box-shadow: none; }
+  .certificate-inner { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

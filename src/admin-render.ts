@@ -1,8 +1,9 @@
 import { formatRupiah, LIMITS, sortedFaqs, sortedPrograms, type SiteContent } from "./content";
-import { displayWa, formatTanggal, type ParticipantRow } from "./users";
+import { displayWa, enrollmentFinalPrice, formatTanggal, type ParticipantRow } from "./users";
+import type { BonusClaim, Certificate, PaymentProof } from "./fase3";
 import { esc } from "./render";
 
-function adminLayout(title: string, body: string): string {
+export function adminLayout(title: string, body: string): string {
   return `<!doctype html>
 <html lang="id">
 <head>
@@ -15,6 +16,18 @@ function adminLayout(title: string, body: string): string {
 ${body}
 </body>
 </html>`;
+}
+
+export function adminNav(csrf: string, active: string): string {
+  const item = (href: string, label: string, key: string) =>
+    `<a class="btn ${active === key ? "btn-primary" : "btn-ghost"} btn-small" href="${href}">${label}</a>`;
+  return `<div class="admin-actions">
+    ${item("/admin/ringkasan", "Ringkasan", "ringkasan")}
+    ${item("/admin", "Isi Penawaran", "konten")}
+    ${item("/admin/peserta", "Peserta", "peserta")}
+    ${item("/admin/klaim-bonus", "Klaim Bonus", "klaim")}
+    ${item("/admin/kupon", "Kupon Promo", "kupon")}
+  </div>`;
 }
 
 export function renderAdminLogin(opts: { configured: boolean; error?: string }): string {
@@ -88,6 +101,7 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
         ${field("Tautan LMS (privat)", textInput(`prog_${i}_lms_link`, p.lmsLink, LIMITS.classLink), "Hanya tampil di dashboard peserta yang sudah lunas. Kosongkan bila belum ada.")}
       </div>
       <label class="check-field"><input type="checkbox" name="prog_${i}_highlight" value="1" ${p.highlight ? "checked" : ""}> Tonjolkan kartu ini</label>
+      <label class="check-field"><input type="checkbox" name="prog_${i}_bonus_eligible" value="1" ${p.bonusEligible ? "checked" : ""}> Peserta lunas berhak klaim 1 aplikasi bonus</label>
     </fieldset>`,
     )
     .join("");
@@ -141,8 +155,8 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
           : "Draft sama dengan versi terbit. Belum ada perubahan yang menunggu."
       }
     </p>
+    ${adminNav(opts.csrf, "konten")}
     <div class="admin-actions">
-      <a class="btn btn-ghost" href="/admin/peserta">Peserta</a>
       <a class="btn btn-ghost" href="/?pratinjau=1" target="_blank" rel="noopener">Pratinjau Draft</a>
       <form method="post" action="/admin/terbitkan">
         <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
@@ -221,7 +235,15 @@ export interface PesertaFilterView {
 export function renderAdminPeserta(
   content: SiteContent,
   rows: ParticipantRow[],
-  opts: { csrf: string; filter: PesertaFilterView; message?: string; error?: string },
+  opts: {
+    csrf: string;
+    filter: PesertaFilterView;
+    message?: string;
+    error?: string;
+    proofs?: Map<number, PaymentProof>;
+    claims?: Map<number, BonusClaim>;
+    certificates?: Map<number, Certificate>;
+  },
 ): string {
   const programs = sortedPrograms(content);
   const csvParams = new URLSearchParams();
@@ -240,10 +262,42 @@ export function renderAdminPeserta(
           ${row.user_status === "disabled" ? `<br><span class="status-badge is-disabled">Akun nonaktif</span>` : ""}
         </td>
         <td data-label="Program">${esc(row.program_name)}</td>
-        <td data-label="Harga">${row.price === null ? "Konsultasi" : esc(formatRupiah(row.price))}</td>
+        <td data-label="Harga">
+          ${enrollmentFinalPrice(row) === null ? "Konsultasi" : esc(formatRupiah(enrollmentFinalPrice(row)))}
+          ${row.coupon_code ? `<br><span class="table-muted">Kupon ${esc(row.coupon_code)} −${esc(formatRupiah(row.discount_amount))} dari ${esc(formatRupiah(row.original_price))}</span>` : ""}
+        </td>
         <td data-label="Status bayar">
-          ${paid ? `<span class="status-badge is-paid">Lunas</span>` : `<span class="status-badge is-unpaid">${row.price === null ? "Menunggu konsultasi" : "Belum lunas"}</span>`}
+          ${paid ? `<span class="status-badge is-paid">Lunas</span>` : `<span class="status-badge is-unpaid">${enrollmentFinalPrice(row) === null ? "Menunggu konsultasi" : "Belum lunas"}</span>`}
           ${row.paid_at ? `<br><span class="table-muted">${esc(formatTanggal(row.paid_at))}</span>` : ""}
+          ${(() => {
+            const proof = opts.proofs?.get(row.id);
+            if (!proof) return "";
+            const label =
+              proof.status === "pending"
+                ? "Bukti menunggu pemeriksaan"
+                : proof.status === "approved"
+                  ? "Bukti disetujui"
+                  : "Bukti ditolak";
+            return `<br><span class="status-badge ${proof.status === "pending" ? "is-review" : proof.status === "approved" ? "is-paid" : "is-disabled"}">${label}</span>
+              <br><a href="/bukti/${proof.id}" target="_blank" rel="noopener">Lihat bukti bayar</a>
+              <span class="table-muted">(${esc(proof.original_name)})</span>
+              ${proof.admin_note ? `<br><span class="table-muted">Catatan: ${esc(proof.admin_note)}</span>` : ""}`;
+          })()}
+          ${(() => {
+            const claim = opts.claims?.get(row.id);
+            return claim
+              ? `<br><span class="table-muted">Bonus: ${esc(claim.bonus_name)} (${esc(claim.status)})</span>`
+              : "";
+          })()}
+          ${(() => {
+            const cert = opts.certificates?.get(row.id);
+            return cert
+              ? `<br><span class="table-muted">Sertifikat ${esc(cert.number)}</span>`
+              : row.completed_at
+                ? `<br><span class="table-muted">Selesai ${esc(formatTanggal(row.completed_at))}</span>`
+                : "";
+          })()}
+          ${row.last_reminded_at ? `<br><span class="table-muted">Terakhir diingatkan ${esc(formatTanggal(row.last_reminded_at))}</span>` : ""}
         </td>
         <td data-label="Terdaftar">${esc(formatTanggal(row.created_at))}</td>
         <td data-label="Aksi" class="participant-actions">
@@ -253,6 +307,45 @@ export function renderAdminPeserta(
             <input type="hidden" name="paid" value="${paid ? "0" : "1"}">
             <button class="btn ${paid ? "btn-ghost" : "btn-primary"} btn-small" type="submit">${paid ? "Tandai Belum Lunas" : "Tandai Lunas"}</button>
           </form>
+          ${(() => {
+            const proof = opts.proofs?.get(row.id);
+            if (!proof || proof.status !== "pending") return "";
+            return `<form method="post" action="/admin/peserta/bukti" class="admin-form compact-form">
+              <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
+              <input type="hidden" name="proof_id" value="${proof.id}">
+              <label class="form-field"><span>Catatan untuk peserta (wajib bila menolak)</span>
+                <input type="text" name="note" maxlength="300" placeholder="Contoh: nominal belum sesuai">
+              </label>
+              <div class="inline-actions">
+                <button class="btn btn-primary btn-small" type="submit" name="action" value="approve">Setujui Bukti &amp; Lunas</button>
+                <button class="btn btn-danger btn-small" type="submit" name="action" value="reject">Tolak Bukti</button>
+              </div>
+            </form>`;
+          })()}
+          ${
+            !paid && enrollmentFinalPrice(row) !== null
+              ? `<a class="btn btn-wa btn-small" target="_blank" rel="noopener" href="https://wa.me/${esc(row.wa_normalized)}?text=${encodeURIComponent(
+                  `Halo ${row.user_nama}, ini pengingat dari Gezy Academy. Pembayaran program ${row.program_name} sebesar ${formatRupiah(enrollmentFinalPrice(row))} masih kami tunggu. Setelah membayar, silakan unggah bukti pembayaran di dashboard Anda agar tautan kelas terbuka. Terima kasih.`,
+                )}">Kirim Pengingat via WA</a>
+                 <form method="post" action="/admin/peserta/ingatkan">
+                   <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
+                   <input type="hidden" name="enrollment_id" value="${row.id}">
+                   <button class="btn btn-ghost btn-small" type="submit">Tandai Sudah Diingatkan</button>
+                 </form>`
+              : ""
+          }
+          ${
+            paid
+              ? `<form method="post" action="/admin/peserta/sertifikat" class="admin-form compact-form">
+                   <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
+                   <input type="hidden" name="enrollment_id" value="${row.id}">
+                   <div class="inline-actions">
+                     <button class="btn btn-ghost btn-small" type="submit" name="action" value="issue">${opts.certificates?.get(row.id) ? "Terbitkan Ulang Sertifikat" : "Selesai & Terbitkan Sertifikat"}</button>
+                     ${opts.certificates?.get(row.id) ? `<button class="btn btn-danger btn-small" type="submit" name="action" value="revoke">Cabut Sertifikat</button>` : ""}
+                   </div>
+                 </form>`
+              : ""
+          }
           <form method="post" action="/admin/peserta/status-akun">
             <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
             <input type="hidden" name="user_id" value="${row.user_id}">
@@ -293,8 +386,8 @@ export function renderAdminPeserta(
   <main class="admin-main admin-main-wide">
     ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
     ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
+    ${adminNav(opts.csrf, "peserta")}
     <div class="admin-actions">
-      <a class="btn btn-ghost" href="/admin">Isi Penawaran</a>
       <a class="btn btn-primary" href="${esc(csvHref)}">Ekspor CSV</a>
     </div>
     <form method="get" action="/admin/peserta" class="participant-filter">

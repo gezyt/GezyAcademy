@@ -19,6 +19,8 @@ export interface Program {
   /** Tautan privat: hanya tampil di dashboard peserta yang sudah lunas. */
   classLink: string;
   lmsLink: string;
+  /** Peserta lunas program ini boleh mengklaim 1 aplikasi bonus. */
+  bonusEligible: boolean;
 }
 
 export interface BonusApp {
@@ -117,6 +119,7 @@ export function seedContent(): SiteContent {
         bonusNote: "",
         classLink: "",
         lmsLink: "",
+        bonusEligible: false,
       },
       {
         slug: "level-2-ngobrol-jadi-aplikasi",
@@ -143,6 +146,7 @@ export function seedContent(): SiteContent {
         bonusNote: "",
         classLink: "",
         lmsLink: "",
+        bonusEligible: false,
       },
       {
         slug: "level-3-bangun-ekosistem",
@@ -168,6 +172,7 @@ export function seedContent(): SiteContent {
         bonusNote: "Bonus: pilih 1 aplikasi Gezy siap pakai dan siap oprek dari katalog bonus.",
         classLink: "",
         lmsLink: "",
+        bonusEligible: true,
       },
       {
         slug: "paket-lengkap-3-level",
@@ -192,6 +197,7 @@ export function seedContent(): SiteContent {
         bonusNote: "Bonus aplikasi Gezy tetap dapat, sama seperti Level 3.",
         classLink: "",
         lmsLink: "",
+        bonusEligible: true,
       },
       {
         slug: "mentoring-proyek",
@@ -215,6 +221,7 @@ export function seedContent(): SiteContent {
         bonusNote: "",
         classLink: "",
         lmsLink: "",
+        bonusEligible: false,
       },
     ],
     bonusCatalog: [
@@ -309,6 +316,11 @@ export function normalizeContent(content: SiteContent): SiteContent {
   for (const program of content.programs ?? []) {
     program.classLink = typeof program.classLink === "string" ? program.classLink : "";
     program.lmsLink = typeof program.lmsLink === "string" ? program.lmsLink : "";
+    if (typeof program.bonusEligible !== "boolean") {
+      // Konten lama (Fase 1-2): Level 3 dan Paket Lengkap berhak atas bonus.
+      program.bonusEligible =
+        program.slug === "level-3-bangun-ekosistem" || program.slug === "paket-lengkap-3-level";
+    }
   }
   return content;
 }

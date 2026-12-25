@@ -1,11 +1,14 @@
 import { formatRupiah, sortedPrograms, type Program, type SiteContent } from "./content";
 import { esc, footer, header, layout, priceHtml, waLink } from "./render";
-import { displayWa, formatTanggal, type Enrollment, type User } from "./users";
+import { displayWa, enrollmentFinalPrice, formatTanggal, type Enrollment, type User } from "./users";
+import type { BonusClaim, Certificate, PaymentProof } from "./fase3";
+import { visibleBonus } from "./content";
 
 export interface DaftarValues {
   nama?: string;
   wa?: string;
   programSlug?: string;
+  coupon?: string;
 }
 
 function programOptions(
@@ -106,6 +109,10 @@ export function renderDaftarForm(
                    <input type="password" name="password_confirm" minlength="8" maxlength="128" autocomplete="new-password" required>
                  </label>`
           }
+          <label class="form-field"><span>Kode kupon promo (bila ada)</span>
+            <input type="text" name="coupon" value="${esc(opts.values?.coupon ?? "")}" maxlength="40" autocomplete="off" placeholder="Contoh: PROMO10" style="text-transform:uppercase">
+            <small>Kosongkan bila tidak punya kupon. Potongan langsung mengurangi harga program ini.</small>
+          </label>
           <button class="btn btn-primary btn-large" type="submit">${loggedIn ? "Ikuti Program Ini" : "Daftar dan Langsung Masuk"}</button>
         </form>
         ${loggedIn ? `<p><a href="/dashboard">← Kembali ke dashboard</a></p>` : `<p>Sudah punya akun? <a href="/masuk">Masuk di sini</a>.</p>`}
@@ -153,19 +160,107 @@ ${footer(content)}`;
   return layout("Masuk — Gezy Academy", body);
 }
 
-function statusBadge(enrollment: Enrollment): string {
+function statusBadge(enrollment: Enrollment, proof?: PaymentProof | null): string {
   if (enrollment.payment_status === "paid") {
     return `<span class="status-badge is-paid">Lunas · Aktif</span>`;
   }
-  return enrollment.price === null
+  if (proof?.status === "pending") {
+    return `<span class="status-badge is-review">Bukti menunggu pemeriksaan</span>`;
+  }
+  if (proof?.status === "rejected") {
+    return `<span class="status-badge is-disabled">Bukti ditolak</span>`;
+  }
+  return enrollmentFinalPrice(enrollment) === null
     ? `<span class="status-badge is-unpaid">Menunggu konsultasi</span>`
     : `<span class="status-badge is-unpaid">Menunggu pembayaran</span>`;
 }
 
-function enrollmentCard(content: SiteContent, user: User, enrollment: Enrollment): string {
+function proofBox(enrollment: Enrollment, proof: PaymentProof | null | undefined, csrf: string): string {
+  if (enrollment.payment_status === "paid" || enrollmentFinalPrice(enrollment) === null) return "";
+  const statusLine =
+    proof?.status === "pending"
+      ? `<p class="form-success">Bukti pembayaran Anda sudah kami terima dan sedang menunggu pemeriksaan admin. <a href="/bukti/${proof.id}" target="_blank" rel="noopener">Lihat bukti yang diunggah</a></p>`
+      : proof?.status === "rejected"
+        ? `<p class="form-error">Bukti pembayaran ditolak admin${proof.admin_note ? `: ${esc(proof.admin_note)}` : "."} Silakan unggah bukti yang benar.</p>`
+        : proof?.status === "approved"
+          ? `<p class="program-meta">Bukti sebelumnya sudah disetujui. Bila diminta admin, unggah bukti baru di bawah ini.</p>`
+          : "";
+  const showForm = proof?.status !== "pending";
+  return `<div class="proof-box">
+    <h4>Unggah Bukti Pembayaran</h4>
+    ${statusLine}
+    ${
+      showForm
+        ? `<form method="post" action="/dashboard/bukti" enctype="multipart/form-data" class="admin-form">
+             <input type="hidden" name="csrf" value="${esc(csrf)}">
+             <input type="hidden" name="enrollment_id" value="${enrollment.id}">
+             <label class="form-field"><span>Berkas bukti transfer (JPG/PNG/WebP/PDF, maks 5 MB)</span>
+               <input type="file" name="proof" accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf" required>
+             </label>
+             <button class="btn btn-primary" type="submit">Kirim Bukti Pembayaran</button>
+           </form>`
+        : ""
+    }
+  </div>`;
+}
+
+function bonusClaimBox(
+  content: SiteContent,
+  enrollment: Enrollment,
+  claim: BonusClaim | null | undefined,
+  csrf: string,
+): string {
+  const program = content.programs.find((p) => p.slug === enrollment.program_slug);
+  if (!program?.bonusEligible) return "";
+  if (enrollment.payment_status !== "paid") {
+    return `<div class="bonus-claim-box"><h4>Bonus Aplikasi Gezy</h4>
+      <p>Setelah pembayaran lunas, Anda bisa memilih 1 aplikasi bonus dari katalog di sini.</p></div>`;
+  }
+  const catalog = visibleBonus(content);
+  const statusLabel =
+    claim?.status === "diproses"
+      ? "Sedang diproses admin"
+      : claim?.status === "selesai"
+        ? "Selesai diserahkan"
+        : "Pilihan tercatat, menunggu diproses admin";
+  const locked = claim && claim.status !== "dipilih";
+  return `<div class="bonus-claim-box">
+    <h4>Bonus Aplikasi Gezy</h4>
+    ${
+      claim
+        ? `<p>Pilihan Anda: <strong>${esc(claim.bonus_name)}</strong> · <span class="status-badge is-review">${esc(statusLabel)}</span></p>
+           ${claim.admin_note ? `<p class="program-meta">Catatan admin: ${esc(claim.admin_note)}</p>` : ""}`
+        : `<p>Anda berhak memilih 1 aplikasi bonus. Pilihan masih bisa diganti selama belum diproses admin.</p>`
+    }
+    ${
+      locked
+        ? `<p class="program-meta">Pilihan sudah terkunci karena sedang/sudah diproses admin.</p>`
+        : catalog.length
+          ? `<form method="post" action="/dashboard/klaim-bonus" class="admin-form">
+               <input type="hidden" name="csrf" value="${esc(csrf)}">
+               <input type="hidden" name="enrollment_id" value="${enrollment.id}">
+               <label class="form-field"><span>${claim ? "Ganti pilihan aplikasi bonus" : "Pilih aplikasi bonus"}</span>
+                 <select name="bonus_id" required>
+                   ${catalog.map((b) => `<option value="${esc(b.id)}" ${claim?.bonus_id === b.id ? "selected" : ""}>${esc(b.name)} — ${esc(b.category)}</option>`).join("")}
+                 </select>
+               </label>
+               <button class="btn btn-primary" type="submit">${claim ? "Simpan Pilihan Baru" : "Klaim Bonus Ini"}</button>
+             </form>`
+          : `<p class="program-meta">Katalog bonus sedang disiapkan admin.</p>`
+    }
+  </div>`;
+}
+
+function enrollmentCard(
+  content: SiteContent,
+  user: User,
+  enrollment: Enrollment,
+  extras: { csrf: string; proof?: PaymentProof | null; claim?: BonusClaim | null; certificate?: Certificate | null },
+): string {
   const program = content.programs.find((p) => p.slug === enrollment.program_slug);
   const paid = enrollment.payment_status === "paid" && enrollment.status === "active";
-  const nominal = enrollment.price === null ? "konsultasi (belum disepakati)" : formatRupiah(enrollment.price);
+  const finalPrice = enrollmentFinalPrice(enrollment);
+  const nominal = finalPrice === null ? "konsultasi (belum disepakati)" : formatRupiah(finalPrice);
   const wa = waLink(
     content.settings.adminWhatsapp,
     `Halo admin Gezy Academy, saya ${user.nama} (${displayWa(user.wa_normalized)}) ingin konfirmasi pembayaran ${enrollment.program_name} sebesar ${nominal}.`,
@@ -183,23 +278,40 @@ function enrollmentCard(content: SiteContent, user: User, enrollment: Enrollment
   return `<article class="glass enrollment-card">
     <div class="enrollment-head">
       <h3>${esc(enrollment.program_name)}</h3>
-      ${statusBadge(enrollment)}
+      ${statusBadge(enrollment, extras.proof)}
     </div>
-    <p class="enrollment-price">${enrollment.price === null ? "Harga konsultasi" : esc(formatRupiah(enrollment.price))}</p>
+    <p class="enrollment-price">${finalPrice === null ? "Harga konsultasi" : esc(formatRupiah(finalPrice))}</p>
+    ${
+      enrollment.coupon_code && enrollment.discount_amount > 0
+        ? `<p class="program-meta">Harga awal ${esc(formatRupiah(enrollment.original_price))} · Kupon ${esc(enrollment.coupon_code)} −${esc(formatRupiah(enrollment.discount_amount))}</p>`
+        : ""
+    }
     <p class="program-meta">Terdaftar ${esc(formatTanggal(enrollment.created_at))}${enrollment.paid_at ? ` · Lunas ${esc(formatTanggal(enrollment.paid_at))}` : ""}${program ? ` · ${esc(program.scheduleText)}` : ""}</p>
     ${
       paid
         ? links
         : `<div class="payment-box">
-             <h4>${enrollment.price === null ? "Langkah berikutnya" : "Cara membayar"}</h4>
+             <h4>${finalPrice === null ? "Langkah berikutnya" : "Cara membayar"}</h4>
              ${
                content.settings.paymentInfo
                  ? `<p>${esc(content.settings.paymentInfo)}</p>`
-                 : `<p>Info pembayaran belum ditampilkan di sini. Silakan hubungi admin Gezy Academy untuk langkah ${enrollment.price === null ? "konsultasi" : "pembayaran"}.</p>`
+                 : `<p>Info pembayaran belum ditampilkan di sini. Silakan hubungi admin Gezy Academy untuk langkah ${finalPrice === null ? "konsultasi" : "pembayaran"}.</p>`
              }
              ${wa ? `<a class="btn btn-wa" href="${esc(wa)}" rel="noopener">Konfirmasi via WhatsApp Admin</a>` : ""}
-             <p class="program-meta">Setelah admin menandai lunas, tautan kelas live dan LMS tampil di kartu ini.</p>
+             <p class="program-meta">Setelah pembayaran disetujui admin, tautan kelas live dan LMS tampil di kartu ini.</p>
            </div>`
+    }
+    ${proofBox(enrollment, extras.proof, extras.csrf)}
+    ${bonusClaimBox(content, enrollment, extras.claim, extras.csrf)}
+    ${
+      extras.certificate
+        ? `<div class="certificate-box"><h4>Sertifikat Anda</h4>
+             <p>Nomor ${esc(extras.certificate.number)} · Terbit ${esc(formatTanggal(extras.certificate.issued_at))}</p>
+             <a class="btn btn-primary" href="/sertifikat/${esc(extras.certificate.verify_code)}" target="_blank" rel="noopener">Lihat / Cetak Sertifikat</a>
+           </div>`
+        : enrollment.completed_at
+          ? `<p class="program-meta">Program selesai ${esc(formatTanggal(enrollment.completed_at))}. Sertifikat diterbitkan admin.</p>`
+          : ""
     }
   </article>`;
 }
@@ -212,6 +324,9 @@ export function renderDashboard(
     csrf: string;
     message?: string;
     error?: string;
+    proofs?: Map<number, PaymentProof>;
+    claims?: Map<number, BonusClaim>;
+    certificates?: Map<number, Certificate>;
   },
 ): string {
   const { user, enrollments } = opts;
@@ -233,6 +348,11 @@ ${header(content, { loggedIn: true })}
     ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
     ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
     ${content.settings.announcement ? `<div class="announcement dashboard-announcement">${esc(content.settings.announcement)}</div>` : ""}
+    ${
+      enrollments.some((e) => e.payment_status !== "paid" && enrollmentFinalPrice(e) !== null)
+        ? `<div class="unpaid-banner" role="alert"><strong>Pengingat pembayaran:</strong> ada program Anda yang belum lunas. Selesaikan pembayaran lalu unggah buktinya di kartu program di bawah, agar tautan kelas live dan LMS terbuka.</div>`
+        : ""
+    }
 
     <section>
       <div class="dashboard-section-head">
@@ -241,7 +361,16 @@ ${header(content, { loggedIn: true })}
       </div>
       ${
         enrollments.length
-          ? `<div class="enrollment-grid">${enrollments.map((e) => enrollmentCard(content, user, e)).join("")}</div>`
+          ? `<div class="enrollment-grid">${enrollments
+              .map((e) =>
+                enrollmentCard(content, user, e, {
+                  csrf: opts.csrf,
+                  proof: opts.proofs?.get(e.id) ?? null,
+                  claim: opts.claims?.get(e.id) ?? null,
+                  certificate: opts.certificates?.get(e.id) ?? null,
+                }),
+              )
+              .join("")}</div>`
           : `<article class="glass daftar-card"><p>Anda belum mengikuti program apa pun.</p><a class="btn btn-primary" href="/daftar">Pilih Program</a></article>`
       }
     </section>

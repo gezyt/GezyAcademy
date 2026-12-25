@@ -55,8 +55,81 @@ export function openDb(path: string): Database {
       created_at TEXT NOT NULL
     );
   `);
+
+  migrateFase3(db);
   seedIfEmpty(db);
   return db;
+}
+
+/** Tambah kolom bila belum ada (migrasi aman untuk database Fase 1-2). */
+function addColumnIfMissing(db: Database, table: string, column: string, definition: string): void {
+  const cols = db.query(`PRAGMA table_info(${table})`).all() as { name: string }[];
+  if (!cols.some((c) => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+/** Fase 3: bukti bayar, klaim bonus, sertifikat, kupon, pengingat. */
+function migrateFase3(db: Database): void {
+  addColumnIfMissing(db, "enrollments", "original_price", "INTEGER");
+  addColumnIfMissing(db, "enrollments", "coupon_code", "TEXT");
+  addColumnIfMissing(db, "enrollments", "discount_amount", "INTEGER NOT NULL DEFAULT 0");
+  addColumnIfMissing(db, "enrollments", "final_price", "INTEGER");
+  addColumnIfMissing(db, "enrollments", "completed_at", "TEXT");
+  addColumnIfMissing(db, "enrollments", "last_reminded_at", "TEXT");
+  // Enrollment lama: harga awal = harga final = harga snapshot Fase 2.
+  db.exec(
+    "UPDATE enrollments SET original_price = price, final_price = price WHERE original_price IS NULL AND final_price IS NULL",
+  );
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS payment_proofs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      enrollment_id INTEGER NOT NULL REFERENCES enrollments(id) ON DELETE CASCADE,
+      stored_name TEXT NOT NULL UNIQUE,
+      original_name TEXT NOT NULL,
+      mime TEXT NOT NULL,
+      size INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+      admin_note TEXT NOT NULL DEFAULT '',
+      uploaded_at TEXT NOT NULL,
+      reviewed_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_proofs_enrollment ON payment_proofs (enrollment_id, id);
+    CREATE TABLE IF NOT EXISTS bonus_claims (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      enrollment_id INTEGER NOT NULL UNIQUE REFERENCES enrollments(id) ON DELETE CASCADE,
+      bonus_id TEXT NOT NULL,
+      bonus_name TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'dipilih' CHECK (status IN ('dipilih', 'diproses', 'selesai')),
+      admin_note TEXT NOT NULL DEFAULT '',
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS certificates (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      enrollment_id INTEGER NOT NULL REFERENCES enrollments(id) ON DELETE CASCADE,
+      number TEXT NOT NULL UNIQUE,
+      verify_code TEXT NOT NULL UNIQUE,
+      participant_name TEXT NOT NULL,
+      program_name TEXT NOT NULL,
+      issued_at TEXT NOT NULL,
+      revoked_at TEXT
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_certificates_active
+      ON certificates (enrollment_id) WHERE revoked_at IS NULL;
+    CREATE TABLE IF NOT EXISTS coupons (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT NOT NULL UNIQUE,
+      kind TEXT NOT NULL CHECK (kind IN ('percent', 'nominal')),
+      value INTEGER NOT NULL,
+      program_slug TEXT,
+      quota INTEGER NOT NULL DEFAULT 0,
+      expires_at TEXT,
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    );
+  `);
 }
 
 /** Seed hanya jika tabel kosong. Restart tidak pernah menimpa editan admin. */

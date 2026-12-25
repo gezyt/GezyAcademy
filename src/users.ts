@@ -19,6 +19,12 @@ export interface Enrollment {
   payment_status: "unpaid" | "paid";
   created_at: string;
   paid_at: string | null;
+  original_price: number | null;
+  coupon_code: string | null;
+  discount_amount: number;
+  final_price: number | null;
+  completed_at: string | null;
+  last_reminded_at: string | null;
 }
 
 export interface ParticipantRow extends Enrollment {
@@ -72,15 +78,36 @@ export function createUser(
 
 export function createEnrollment(
   db: Database,
-  input: { userId: number; programSlug: string; programName: string; price: number | null },
+  input: {
+    userId: number;
+    programSlug: string;
+    programName: string;
+    price: number | null;
+    couponCode?: string | null;
+    discountAmount?: number;
+    finalPrice?: number | null;
+  },
 ): Enrollment {
   const now = new Date().toISOString();
+  const finalPrice = input.finalPrice !== undefined ? input.finalPrice : input.price;
   const result = db
     .query(
-      `INSERT INTO enrollments (user_id, program_slug, program_name, price, status, payment_status, created_at)
-       VALUES (?, ?, ?, ?, 'awaiting_payment', 'unpaid', ?)`,
+      `INSERT INTO enrollments
+         (user_id, program_slug, program_name, price, original_price, coupon_code,
+          discount_amount, final_price, status, payment_status, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'awaiting_payment', 'unpaid', ?)`,
     )
-    .run(input.userId, input.programSlug, input.programName, input.price, now);
+    .run(
+      input.userId,
+      input.programSlug,
+      input.programName,
+      finalPrice,
+      input.price,
+      input.couponCode ?? null,
+      input.discountAmount ?? 0,
+      finalPrice,
+      now,
+    );
   return db.query("SELECT * FROM enrollments WHERE id = ?").get(Number(result.lastInsertRowid)) as Enrollment;
 }
 
@@ -170,6 +197,15 @@ export function resetUserPassword(db: Database, userId: number, passwordHash: st
 
 export function deleteUser(db: Database, userId: number): void {
   db.query("DELETE FROM user_sessions WHERE user_id = ?").run(userId);
+  db.query(
+    "DELETE FROM payment_proofs WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id = ?)",
+  ).run(userId);
+  db.query(
+    "DELETE FROM bonus_claims WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id = ?)",
+  ).run(userId);
+  db.query(
+    "DELETE FROM certificates WHERE enrollment_id IN (SELECT id FROM enrollments WHERE user_id = ?)",
+  ).run(userId);
   db.query("DELETE FROM enrollments WHERE user_id = ?").run(userId);
   db.query("DELETE FROM users WHERE id = ?").run(userId);
 }
@@ -179,4 +215,13 @@ export function formatTanggal(iso: string | null): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
   return date.toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" });
+}
+
+export function getEnrollmentById(db: Database, id: number): Enrollment | null {
+  return db.query("SELECT * FROM enrollments WHERE id = ?").get(id) as Enrollment | null;
+}
+
+/** Harga yang benar-benar ditagih (sesudah kupon); null = konsultasi. */
+export function enrollmentFinalPrice(e: Enrollment): number | null {
+  return e.final_price !== undefined && e.final_price !== null ? e.final_price : e.price;
 }

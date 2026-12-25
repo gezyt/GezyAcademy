@@ -68,3 +68,9 @@
   resize();
   start();
 })();
+
+// Tombol cetak sertifikat.
+(function () {
+  var btn = document.getElementById("print-certificate");
+  if (btn) btn.addEventListener("click", function () { window.print(); });
+})();

@@ -1,11 +1,36 @@
 import { Elysia } from "elysia";
 import type { Database } from "bun:sqlite";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { LIMITS, type ProgramStatus, type SiteContent } from "./content";
+import { LIMITS, visibleBonus, type Program, type ProgramStatus, type SiteContent } from "./content";
 import { getContent, publishDraft, saveDraft } from "./db";
 import { renderAdmin, renderAdminLogin, renderAdminPeserta } from "./admin-render";
 import { renderLanding, renderNotFound } from "./render";
 import { renderDashboard, renderDaftarForm, renderMasuk } from "./user-render";
+import {
+  adminSummary,
+  certificatesByEnrollment,
+  claimsByEnrollment,
+  getCertificateByCode,
+  getClaimForEnrollment,
+  getProof,
+  issueCertificate,
+  latestProof,
+  latestProofsByEnrollment,
+  listClaims,
+  listCoupons,
+  normalizeCouponCode,
+  revokeCertificate,
+  validateCoupon,
+  validateProofFile,
+} from "./fase3";
+import {
+  renderAdminKlaimBonus,
+  renderAdminKupon,
+  renderAdminRingkasan,
+  renderSertifikat,
+} from "./fase3-render";
+import { mkdirSync } from "node:fs";
+import { basename, join } from "node:path";
 import {
   countEnrollments,
   createEnrollment,
@@ -13,6 +38,8 @@ import {
   deleteUser,
   displayWa,
   getActiveEnrollment,
+  enrollmentFinalPrice,
+  getEnrollmentById,
   getEnrollmentsForUser,
   getUserById,
   getUserByWa,
@@ -24,7 +51,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.3.0";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -34,6 +61,8 @@ export interface AppOptions {
   db: Database;
   adminPassword: string;
   publicDir: string;
+  /** Folder bukti pembayaran (di luar public). Default: data/uploads/payment-proofs */
+  uploadDir?: string;
 }
 
 const SECURITY_HEADERS: Record<string, string> = {
@@ -227,6 +256,7 @@ export function applyAdminForm(current: SiteContent, body: FormBody): SiteConten
       order: parseIntOr(str(body, `${prefix}order`), program.order) ?? program.order,
       highlight: str(body, `${prefix}highlight`) === "1",
       bonusNote: clean(str(body, `${prefix}bonus`), program.bonusNote, LIMITS.bonusNote),
+      bonusEligible: str(body, `${prefix}bonus_eligible`) === "1",
       classLink: cleanClassLink(str(body, `${prefix}class_link`), program.classLink ?? ""),
       lmsLink: cleanClassLink(str(body, `${prefix}lms_link`), program.lmsLink ?? ""),
     };
@@ -337,7 +367,20 @@ function clientIp(request: Request): string {
   return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
 }
 
-export function createApp({ db, adminPassword, publicDir }: AppOptions) {
+/** Hitung harga final dengan kupon (bila ada). Melempar Error berbahasa Indonesia bila kupon tidak sah. */
+function pricingWithCoupon(
+  db: Database,
+  program: Program,
+  rawCoupon: string,
+): { couponCode: string | null; discount: number; finalPrice: number | null } {
+  const code = normalizeCouponCode(rawCoupon ?? "");
+  if (!code) return { couponCode: null, discount: 0, finalPrice: program.price };
+  const result = validateCoupon(db, code, program);
+  if ("error" in result) throw new Error(result.error);
+  return { couponCode: result.coupon.code, discount: result.discount, finalPrice: result.finalPrice };
+}
+
+export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uploads/payment-proofs" }: AppOptions) {
   const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 
   function loginRateLimited(request: Request): boolean {
@@ -425,6 +468,7 @@ export function createApp({ db, adminPassword, publicDir }: AppOptions) {
         nama: str(form, "nama") ?? "",
         wa: str(form, "wa") ?? "",
         programSlug: slug,
+        coupon: str(form, "coupon") ?? "",
       };
       const fail = (error: string, status = 400) =>
         htmlResponse(
@@ -464,12 +508,30 @@ export function createApp({ db, adminPassword, publicDir }: AppOptions) {
         if (getActiveEnrollment(db, session.user.id, program.slug)) {
           return fail("Anda sudah terdaftar pada program ini. Lihat di dashboard Anda.");
         }
-        createEnrollment(db, {
-          userId: session.user.id,
-          programSlug: program.slug,
-          programName: program.name,
-          price: program.price,
-        });
+        try {
+          const addProgram = db.transaction(() => {
+            if (
+              program.quota !== null &&
+              program.quota > 0 &&
+              countEnrollments(db, program.slug) >= program.quota
+            ) {
+              throw new Error("Kuota program ini sudah penuh.");
+            }
+            const pricing = pricingWithCoupon(db, program, values.coupon);
+            createEnrollment(db, {
+              userId: session.user.id,
+              programSlug: program.slug,
+              programName: program.name,
+              price: program.price,
+              couponCode: pricing.couponCode,
+              discountAmount: pricing.discount,
+              finalPrice: pricing.finalPrice,
+            });
+          });
+          addProgram();
+        } catch (err) {
+          return fail(err instanceof Error ? err.message : "Program gagal ditambahkan.");
+        }
         return redirect("/dashboard?pesan=program-ditambah");
       }
 
@@ -493,21 +555,41 @@ export function createApp({ db, adminPassword, publicDir }: AppOptions) {
         );
       }
 
+      // Kupon tidak valid: gagal sebelum akun dibuat, tidak ada akun setengah jadi.
+      try {
+        pricingWithCoupon(db, program, values.coupon);
+      } catch (err) {
+        return fail(err instanceof Error ? err.message : "Kupon tidak dapat dipakai.");
+      }
       const passwordHash = await Bun.password.hash(password, { algorithm: "argon2id" });
       const createAll = db.transaction(() => {
+        if (
+          program.quota !== null &&
+          program.quota > 0 &&
+          countEnrollments(db, program.slug) >= program.quota
+        ) {
+          throw new Error("Kuota program ini sudah penuh.");
+        }
+        const pricing = pricingWithCoupon(db, program, values.coupon);
         const user = createUser(db, { nama, waNormalized, passwordHash });
         createEnrollment(db, {
           userId: user.id,
           programSlug: program.slug,
           programName: program.name,
           price: program.price,
+          couponCode: pricing.couponCode,
+          discountAmount: pricing.discount,
+          finalPrice: pricing.finalPrice,
         });
         return user;
       });
       let user: User;
       try {
         user = createAll();
-      } catch {
+      } catch (err) {
+        if (err instanceof Error && (err.message.includes("Kupon") || err.message.includes("Kuota"))) {
+          return fail(err.message);
+        }
         return fail("Pendaftaran gagal diproses. Nomor mungkin baru saja terdaftar, silakan coba masuk.");
       }
       const { token } = createUserSession(db, user.id);
@@ -569,13 +651,21 @@ export function createApp({ db, adminPassword, publicDir }: AppOptions) {
             ? "Program berhasil ditambahkan ke akun Anda."
             : query.pesan === "password-diganti"
               ? "Password berhasil diganti."
-              : undefined;
+              : query.pesan === "bukti-terkirim"
+                ? "Bukti pembayaran terkirim dan menunggu pemeriksaan admin."
+                : query.pesan === "klaim-bonus"
+                  ? "Pilihan aplikasi bonus Anda tercatat. Admin akan memproses penyerahannya."
+                  : undefined;
       return htmlResponse(
         renderDashboard(published, {
           user: session.user,
           enrollments: getEnrollmentsForUser(db, session.user.id),
           csrf: session.csrf,
           message,
+          error: typeof query.gagal === "string" ? query.gagal.slice(0, 300) : undefined,
+          proofs: latestProofsByEnrollment(db),
+          claims: claimsByEnrollment(db),
+          certificates: certificatesByEnrollment(db),
         }),
       );
     })
@@ -713,19 +803,36 @@ export function createApp({ db, adminPassword, publicDir }: AppOptions) {
                   ? "Password peserta direset dan sesi lamanya dicabut."
                   : query.pesan === "akun-dihapus"
                     ? "Akun peserta sudah dihapus."
-                    : undefined;
+                    : query.pesan === "bukti-disetujui"
+                      ? "Bukti pembayaran disetujui. Peserta lunas dan tautan kelas tampil di dashboardnya."
+                      : query.pesan === "bukti-ditolak"
+                        ? "Bukti pembayaran ditolak. Catatan Anda tampil di dashboard peserta."
+                        : query.pesan === "diingatkan"
+                          ? "Peserta ditandai sudah diingatkan."
+                          : query.pesan === "sertifikat-terbit"
+                            ? "Sertifikat diterbitkan dan tampil di dashboard peserta."
+                            : query.pesan === "sertifikat-dicabut"
+                              ? "Sertifikat peserta dicabut."
+                              : undefined;
       const error =
         query.gagal === "password-pendek"
           ? "Password baru peserta minimal 8 karakter."
           : query.gagal === "konfirmasi"
             ? "Centang konfirmasi dulu sebelum menghapus akun peserta."
-            : undefined;
+            : query.gagal === "catatan-bukti"
+              ? "Isi catatan alasan penolakan bukti agar peserta tahu yang harus diperbaiki."
+              : query.gagal === "sertifikat-belum-lunas"
+                ? "Sertifikat hanya bisa diterbitkan untuk peserta yang sudah lunas."
+                : undefined;
       return htmlResponse(
         renderAdminPeserta(published, listParticipants(db, { q: filter.q, program: filter.program, paymentStatus: filter.status }), {
           csrf: session.csrf,
           filter,
           message,
           error,
+          proofs: latestProofsByEnrollment(db),
+          claims: claimsByEnrollment(db),
+          certificates: certificatesByEnrollment(db),
         }),
       );
     })
@@ -743,15 +850,26 @@ export function createApp({ db, adminPassword, publicDir }: AppOptions) {
         if (/^[=+\-@]/.test(text)) text = "'" + text;
         return `"${text.replaceAll('"', '""')}"`;
       };
+      const proofMap = latestProofsByEnrollment(db);
+      const claimMap = claimsByEnrollment(db);
+      const certMap = certificatesByEnrollment(db);
       const lines = [
-        ["nama", "nomor_wa", "program", "harga", "status_pembayaran", "status_program", "status_akun", "tanggal_daftar", "tanggal_lunas"].join(","),
+        ["nama", "nomor_wa", "program", "harga_awal", "kupon", "potongan", "harga_final", "status_pembayaran", "status_bukti", "bonus_dipilih", "status_klaim_bonus", "nomor_sertifikat", "terakhir_diingatkan", "status_program", "status_akun", "tanggal_daftar", "tanggal_lunas"].join(","),
         ...rows.map((row) =>
           [
             csvCell(row.user_nama),
             csvCell(displayWa(row.wa_normalized)),
             csvCell(row.program_name),
-            csvCell(row.price === null ? "Konsultasi" : row.price),
+            csvCell(row.original_price === null ? "Konsultasi" : row.original_price),
+            csvCell(row.coupon_code),
+            csvCell(row.discount_amount),
+            csvCell(enrollmentFinalPrice(row) === null ? "Konsultasi" : enrollmentFinalPrice(row)),
             csvCell(row.payment_status === "paid" ? "Lunas" : "Belum lunas"),
+            csvCell(proofMap.get(row.id)?.status ?? ""),
+            csvCell(claimMap.get(row.id)?.bonus_name ?? ""),
+            csvCell(claimMap.get(row.id)?.status ?? ""),
+            csvCell(certMap.get(row.id)?.number ?? ""),
+            csvCell(row.last_reminded_at),
             csvCell(row.status),
             csvCell(row.user_status === "active" ? "Aktif" : "Nonaktif"),
             csvCell(row.created_at),
@@ -820,6 +938,326 @@ export function createApp({ db, adminPassword, publicDir }: AppOptions) {
       const userId = Number.parseInt(str(form, "user_id") ?? "", 10);
       if (Number.isFinite(userId)) deleteUser(db, userId);
       return redirect("/admin/peserta?pesan=akun-dihapus");
+    })
+
+    .post("/dashboard/bukti", async ({ request, body }) => {
+      const session = getUserSession(db, request);
+      if (!session) return redirect("/masuk");
+      const form = (body ?? {}) as Record<string, unknown>;
+      const fail = (msg: string) => redirect(`/dashboard?gagal=${encodeURIComponent(msg)}`);
+      if (!originOk(request) || form.csrf !== session.csrf) {
+        return htmlResponse("Permintaan ditolak.", 403);
+      }
+      if (rateLimited(`bukti:${session.user.id}`, 10)) {
+        return fail("Terlalu banyak unggahan bukti. Coba lagi beberapa menit lagi.");
+      }
+      const enrollmentId = Number.parseInt(String(form.enrollment_id ?? ""), 10);
+      const enrollment = Number.isFinite(enrollmentId) ? getEnrollmentById(db, enrollmentId) : null;
+      if (!enrollment || enrollment.user_id !== session.user.id) {
+        return fail("Program tidak ditemukan di akun Anda.");
+      }
+      if (enrollment.payment_status === "paid") return fail("Program ini sudah lunas.");
+      if (enrollmentFinalPrice(enrollment) === null) {
+        return fail("Program konsultasi tidak memerlukan bukti pembayaran.");
+      }
+      const existing = latestProof(db, enrollment.id);
+      if (existing?.status === "pending") {
+        return fail("Bukti pembayaran Anda masih menunggu pemeriksaan admin.");
+      }
+      const file = form.proof;
+      if (!(file instanceof File)) return fail("Pilih berkas bukti pembayaran dulu.");
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const validated = validateProofFile(file.name, file.type, bytes);
+      if ("error" in validated) return fail(validated.error);
+      mkdirSync(uploadDir, { recursive: true });
+      const storedName = `${randomBytes(16).toString("hex")}.${validated.ext}`;
+      const target = join(uploadDir, storedName);
+      await Bun.write(target, validated.bytes);
+      try {
+        db.query(
+          `INSERT INTO payment_proofs
+             (enrollment_id, stored_name, original_name, mime, size, status, uploaded_at)
+           VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
+        ).run(
+          enrollment.id,
+          storedName,
+          basename(file.name).slice(0, 160),
+          validated.mime,
+          validated.bytes.length,
+          new Date().toISOString(),
+        );
+      } catch {
+        await Bun.file(target).delete().catch(() => {});
+        return fail("Bukti gagal disimpan. Silakan coba lagi.");
+      }
+      return redirect("/dashboard?pesan=bukti-terkirim");
+    })
+    .get("/bukti/:id", async ({ request, params }) => {
+      const proofId = Number.parseInt(params.id, 10);
+      const proof = Number.isFinite(proofId) ? getProof(db, proofId) : null;
+      if (!proof) return htmlResponse(renderNotFound(), 404);
+      const enrollment = getEnrollmentById(db, proof.enrollment_id);
+      const isAdmin = getSession(db, request) !== null;
+      const userSession = getUserSession(db, request);
+      const isOwner = Boolean(enrollment && userSession && enrollment.user_id === userSession.user.id);
+      if (!isAdmin && !isOwner) {
+        return htmlResponse("Bukti pembayaran hanya bisa dilihat admin atau pemiliknya.", 403);
+      }
+      const file = Bun.file(join(uploadDir, basename(proof.stored_name)));
+      if (!(await file.exists())) return htmlResponse(renderNotFound(), 404);
+      return new Response(file, {
+        headers: {
+          "content-type": proof.mime,
+          "content-disposition": `inline; filename="bukti-pembayaran.${basename(proof.stored_name).split(".").pop()}"`,
+          "content-security-policy": "sandbox",
+          "x-content-type-options": "nosniff",
+          "cache-control": "private, no-store",
+        },
+      });
+    })
+    .post("/dashboard/klaim-bonus", ({ request, body }) => {
+      const session = getUserSession(db, request);
+      if (!session) return redirect("/masuk");
+      const form = (body ?? {}) as FormBody;
+      const fail = (msg: string) => redirect(`/dashboard?gagal=${encodeURIComponent(msg)}`);
+      if (!originOk(request) || str(form, "csrf") !== session.csrf) {
+        return htmlResponse("Permintaan ditolak.", 403);
+      }
+      const enrollmentId = Number.parseInt(str(form, "enrollment_id") ?? "", 10);
+      const enrollment = Number.isFinite(enrollmentId) ? getEnrollmentById(db, enrollmentId) : null;
+      if (!enrollment || enrollment.user_id !== session.user.id) {
+        return fail("Program tidak ditemukan di akun Anda.");
+      }
+      const { published } = getContent(db);
+      const program = published.programs.find((p) => p.slug === enrollment.program_slug);
+      if (!program?.bonusEligible) return fail("Program ini tidak termasuk bonus aplikasi.");
+      if (enrollment.payment_status !== "paid") {
+        return fail("Bonus aplikasi bisa dipilih setelah pembayaran lunas.");
+      }
+      const bonus = visibleBonus(published).find((b) => b.id === str(form, "bonus_id"));
+      if (!bonus) return fail("Aplikasi bonus tidak ditemukan di katalog.");
+      const existing = getClaimForEnrollment(db, enrollment.id);
+      if (existing && existing.status !== "dipilih") {
+        return fail("Pilihan bonus sudah terkunci karena sedang/sudah diproses admin.");
+      }
+      const now = new Date().toISOString();
+      if (existing) {
+        db.query(
+          "UPDATE bonus_claims SET bonus_id = ?, bonus_name = ?, updated_at = ? WHERE id = ?",
+        ).run(bonus.id, bonus.name, now, existing.id);
+      } else {
+        db.query(
+          `INSERT INTO bonus_claims (enrollment_id, bonus_id, bonus_name, status, created_at, updated_at)
+           VALUES (?, ?, ?, 'dipilih', ?, ?)`,
+        ).run(enrollment.id, bonus.id, bonus.name, now, now);
+      }
+      return redirect("/dashboard?pesan=klaim-bonus");
+    })
+    .get("/sertifikat/:code", ({ params }) => {
+      const cert = getCertificateByCode(db, params.code);
+      return htmlResponse(renderSertifikat(cert), cert ? 200 : 404);
+    })
+    .get("/admin/ringkasan", ({ request, query }) => {
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const unpaid = listParticipants(db, { paymentStatus: "unpaid" }).filter(
+        (r) => enrollmentFinalPrice(r) !== null,
+      );
+      return htmlResponse(
+        renderAdminRingkasan(adminSummary(db), unpaid, {
+          csrf: session.csrf,
+          message: query.pesan === "diingatkan" ? "Peserta ditandai sudah diingatkan." : undefined,
+        }),
+      );
+    })
+    .get("/admin/kupon", ({ request, query }) => {
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const { published } = getContent(db);
+      const message =
+        query.pesan === "kupon-dibuat"
+          ? "Kupon berhasil dibuat dan langsung bisa dipakai peserta."
+          : query.pesan === "kupon-diperbarui"
+            ? "Status kupon diperbarui."
+            : query.pesan === "kupon-dihapus"
+              ? "Kupon dihapus. Enrollment lama yang sudah memakai kupon tidak berubah."
+              : undefined;
+      const error =
+        typeof query.gagal === "string" ? query.gagal.slice(0, 300) : undefined;
+      return htmlResponse(
+        renderAdminKupon(published, listCoupons(db), { csrf: session.csrf, message, error }),
+      );
+    })
+    .post("/admin/kupon", ({ request, body }) => {
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const form = (body ?? {}) as FormBody;
+      if (!originOk(request) || str(form, "csrf") !== session.csrf) {
+        return htmlResponse("Permintaan ditolak.", 403);
+      }
+      const fail = (msg: string) => redirect(`/admin/kupon?gagal=${encodeURIComponent(msg)}`);
+      const code = normalizeCouponCode(str(form, "code") ?? "");
+      const kind = str(form, "kind") === "nominal" ? "nominal" : "percent";
+      const value = Number.parseInt(str(form, "value") ?? "", 10);
+      const quota = Number.parseInt(str(form, "quota") ?? "0", 10);
+      const programSlug = (str(form, "program_slug") ?? "").trim() || null;
+      const expiresAt = (str(form, "expires_at") ?? "").trim() || null;
+      if (!/^[A-Z0-9][A-Z0-9_-]{2,39}$/.test(code)) {
+        return fail("Kode kupon minimal 3 karakter, hanya huruf, angka, strip, atau garis bawah.");
+      }
+      if (!Number.isFinite(value) || value < 1) return fail("Nilai potongan harus lebih dari 0.");
+      if (kind === "percent" && value > 100) return fail("Potongan persen maksimal 100%.");
+      if (!Number.isFinite(quota) || quota < 0) return fail("Kuota kupon tidak sah.");
+      if (expiresAt && (!/^\d{4}-\d{2}-\d{2}$/.test(expiresAt) || Number.isNaN(Date.parse(`${expiresAt}T00:00:00Z`)))) {
+        return fail("Tanggal kedaluwarsa tidak sah.");
+      }
+      const { published } = getContent(db);
+      if (programSlug && !published.programs.some((p) => p.slug === programSlug)) {
+        return fail("Program tujuan kupon tidak ditemukan.");
+      }
+      const now = new Date().toISOString();
+      try {
+        db.query(
+          `INSERT INTO coupons (code, kind, value, program_slug, quota, expires_at, active, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+        ).run(code, kind, value, programSlug, quota, expiresAt, now, now);
+      } catch {
+        return fail(`Kupon ${code} sudah ada. Gunakan kode lain.`);
+      }
+      return redirect("/admin/kupon?pesan=kupon-dibuat");
+    })
+    .post("/admin/kupon/status", ({ request, body }) => {
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const form = (body ?? {}) as FormBody;
+      if (!originOk(request) || str(form, "csrf") !== session.csrf) {
+        return htmlResponse("Permintaan ditolak.", 403);
+      }
+      const id = Number.parseInt(str(form, "coupon_id") ?? "", 10);
+      if (Number.isFinite(id)) {
+        db.query("UPDATE coupons SET active = ?, updated_at = ? WHERE id = ?").run(
+          str(form, "active") === "1" ? 1 : 0,
+          new Date().toISOString(),
+          id,
+        );
+      }
+      return redirect("/admin/kupon?pesan=kupon-diperbarui");
+    })
+    .post("/admin/kupon/hapus", ({ request, body }) => {
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const form = (body ?? {}) as FormBody;
+      if (!originOk(request) || str(form, "csrf") !== session.csrf) {
+        return htmlResponse("Permintaan ditolak.", 403);
+      }
+      const id = Number.parseInt(str(form, "coupon_id") ?? "", 10);
+      if (Number.isFinite(id)) db.query("DELETE FROM coupons WHERE id = ?").run(id);
+      return redirect("/admin/kupon?pesan=kupon-dihapus");
+    })
+    .get("/admin/klaim-bonus", ({ request, query }) => {
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      return htmlResponse(
+        renderAdminKlaimBonus(listClaims(db), {
+          csrf: session.csrf,
+          message: query.pesan === "klaim-diperbarui" ? "Status klaim bonus diperbarui." : undefined,
+        }),
+      );
+    })
+    .post("/admin/klaim-bonus/status", ({ request, body }) => {
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const form = (body ?? {}) as FormBody;
+      if (!originOk(request) || str(form, "csrf") !== session.csrf) {
+        return htmlResponse("Permintaan ditolak.", 403);
+      }
+      const id = Number.parseInt(str(form, "claim_id") ?? "", 10);
+      const statusRaw = str(form, "status");
+      const status = statusRaw === "diproses" || statusRaw === "selesai" ? statusRaw : "dipilih";
+      const note = (str(form, "note") ?? "").trim().slice(0, 300);
+      if (Number.isFinite(id)) {
+        db.query("UPDATE bonus_claims SET status = ?, admin_note = ?, updated_at = ? WHERE id = ?").run(
+          status,
+          note,
+          new Date().toISOString(),
+          id,
+        );
+      }
+      return redirect("/admin/klaim-bonus?pesan=klaim-diperbarui");
+    })
+    .post("/admin/peserta/bukti", ({ request, body }) => {
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const form = (body ?? {}) as FormBody;
+      if (!originOk(request) || str(form, "csrf") !== session.csrf) {
+        return htmlResponse("Permintaan ditolak.", 403);
+      }
+      const proofId = Number.parseInt(str(form, "proof_id") ?? "", 10);
+      const proof = Number.isFinite(proofId) ? getProof(db, proofId) : null;
+      if (!proof || proof.status !== "pending") return redirect("/admin/peserta");
+      const action = str(form, "action");
+      const note = (str(form, "note") ?? "").trim().slice(0, 300);
+      const now = new Date().toISOString();
+      if (action === "approve") {
+        const tx = db.transaction(() => {
+          db.query(
+            "UPDATE payment_proofs SET status = 'approved', admin_note = ?, reviewed_at = ? WHERE id = ?",
+          ).run(note, now, proof.id);
+          setEnrollmentPaid(db, proof.enrollment_id, true);
+        });
+        tx();
+        return redirect("/admin/peserta?pesan=bukti-disetujui");
+      }
+      if (!note) return redirect("/admin/peserta?gagal=catatan-bukti");
+      db.query(
+        "UPDATE payment_proofs SET status = 'rejected', admin_note = ?, reviewed_at = ? WHERE id = ?",
+      ).run(note, now, proof.id);
+      return redirect("/admin/peserta?pesan=bukti-ditolak");
+    })
+    .post("/admin/peserta/ingatkan", ({ request, body }) => {
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const form = (body ?? {}) as FormBody;
+      if (!originOk(request) || str(form, "csrf") !== session.csrf) {
+        return htmlResponse("Permintaan ditolak.", 403);
+      }
+      const enrollmentId = Number.parseInt(str(form, "enrollment_id") ?? "", 10);
+      if (Number.isFinite(enrollmentId)) {
+        db.query("UPDATE enrollments SET last_reminded_at = ? WHERE id = ?").run(
+          new Date().toISOString(),
+          enrollmentId,
+        );
+      }
+      return redirect(
+        str(form, "back") === "ringkasan"
+          ? "/admin/ringkasan?pesan=diingatkan"
+          : "/admin/peserta?pesan=diingatkan",
+      );
+    })
+    .post("/admin/peserta/sertifikat", ({ request, body }) => {
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const form = (body ?? {}) as FormBody;
+      if (!originOk(request) || str(form, "csrf") !== session.csrf) {
+        return htmlResponse("Permintaan ditolak.", 403);
+      }
+      const enrollmentId = Number.parseInt(str(form, "enrollment_id") ?? "", 10);
+      const enrollment = Number.isFinite(enrollmentId) ? getEnrollmentById(db, enrollmentId) : null;
+      if (!enrollment) return redirect("/admin/peserta");
+      if (str(form, "action") === "revoke") {
+        revokeCertificate(db, enrollment.id);
+        return redirect("/admin/peserta?pesan=sertifikat-dicabut");
+      }
+      if (enrollment.payment_status !== "paid") {
+        return redirect("/admin/peserta?gagal=sertifikat-belum-lunas");
+      }
+      const user = getUserById(db, enrollment.user_id);
+      if (!user) return redirect("/admin/peserta");
+      issueCertificate(db, enrollment, user.nama);
+      return redirect("/admin/peserta?pesan=sertifikat-terbit");
     })
     .onError(({ code }) => {
       if (code === "NOT_FOUND") return htmlResponse(renderNotFound(), 404);
