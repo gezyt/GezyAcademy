@@ -562,3 +562,21 @@ p { margin: 0 0 1em; }
   .share-grid .btn { flex: 1 1 42%; }
   .referral-link-row .btn { width: 100%; }
 }
+
+/* Tombol mata lihat/sembunyikan kata sandi */
+.password-wrap { position: relative; display: block; }
+.password-wrap input { padding-right: 3.1rem !important; }
+.password-toggle {
+  position: absolute; right: 0.35rem; top: 50%; transform: translateY(-50%);
+  width: 2.4rem; height: 2.4rem; display: grid; place-items: center;
+  border: 0; border-radius: 10px; background: transparent; color: var(--muted);
+  cursor: pointer; padding: 0;
+}
+.password-toggle:hover { color: var(--ink); background: rgba(255,255,255,0.08); }
+.password-toggle:focus-visible { outline: 2px solid var(--violet); outline-offset: 1px; color: var(--ink); }
+.password-toggle svg { width: 22px; height: 22px; pointer-events: none; }
+.login-card label { display: grid; gap: 0.4rem; font-weight: 600; }
+.password-toggle svg { grid-area: 1 / 1; }
+.password-toggle .icon-eye-off { display: none; }
+.password-toggle.is-showing .icon-eye { display: none; }
+.password-toggle.is-showing .icon-eye-off { display: block; }

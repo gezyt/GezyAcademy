@@ -111,3 +111,23 @@
     });
   });
 })();
+
+// Tombol mata: lihat/sembunyikan kata sandi di semua kolom kata sandi.
+(function () {
+  document.querySelectorAll("[data-password-toggle]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var wrap = btn.closest(".password-wrap");
+      var input = wrap ? wrap.querySelector("input") : null;
+      if (!input) return;
+      var show = input.type === "password";
+      var start = input.selectionStart, end = input.selectionEnd;
+      input.type = show ? "text" : "password";
+      btn.setAttribute("aria-pressed", show ? "true" : "false");
+      btn.setAttribute("aria-label", show ? "Sembunyikan kata sandi" : "Lihat kata sandi");
+      btn.title = show ? "Sembunyikan kata sandi" : "Lihat kata sandi";
+      btn.classList.toggle("is-showing", show);
+      input.focus();
+      try { input.setSelectionRange(start, end); } catch (e) {}
+    });
+  });
+})();

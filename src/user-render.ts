@@ -1,5 +1,5 @@
 import { formatRupiah, sortedPrograms, type Program, type SiteContent } from "./content";
-import { esc, footer, header, layout, priceHtml, waLink } from "./render";
+import { esc, footer, header, layout, passwordInput, priceHtml, waLink } from "./render";
 import { displayWa, enrollmentFinalPrice, formatTanggal, type Enrollment, type User } from "./users";
 import type { BonusClaim, Certificate, PaymentProof } from "./fase3";
 import { visibleBonus } from "./content";
@@ -106,11 +106,11 @@ export function renderDaftarForm(
             loggedIn
               ? ""
               : `<label class="form-field"><span>Buat password</span>
-                   <input type="password" name="password" minlength="8" maxlength="128" autocomplete="new-password" required>
+                   ${passwordInput('name="password" minlength="8" maxlength="128" autocomplete="new-password" required')}
                    <small>Minimal 8 karakter. Jangan memakai password yang sama dengan akun penting lain.</small>
                  </label>
                  <label class="form-field"><span>Ulangi password</span>
-                   <input type="password" name="password_confirm" minlength="8" maxlength="128" autocomplete="new-password" required>
+                   ${passwordInput('name="password_confirm" minlength="8" maxlength="128" autocomplete="new-password" required')}
                  </label>`
           }
           ${
@@ -164,7 +164,7 @@ ${header(content)}
           <input type="tel" name="wa" value="${esc(opts.wa ?? "")}" maxlength="20" autocomplete="username" inputmode="tel" placeholder="Contoh: 08127654329" required autofocus>
         </label>
         <label class="form-field"><span>Password</span>
-          <input type="password" name="password" maxlength="128" autocomplete="current-password" required>
+          ${passwordInput('name="password" maxlength="128" autocomplete="current-password" required')}
         </label>
         <button class="btn btn-primary btn-large" type="submit">Masuk</button>
       </form>
@@ -406,13 +406,13 @@ ${header(content, { loggedIn: true })}
       <form method="post" action="/dashboard/ganti-password" class="admin-form">
         <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
         <label class="form-field"><span>Password saat ini</span>
-          <input type="password" name="password_current" maxlength="128" autocomplete="current-password" required>
+          ${passwordInput('name="password_current" maxlength="128" autocomplete="current-password" required')}
         </label>
         <label class="form-field"><span>Password baru (minimal 8 karakter)</span>
-          <input type="password" name="password_new" minlength="8" maxlength="128" autocomplete="new-password" required>
+          ${passwordInput('name="password_new" minlength="8" maxlength="128" autocomplete="new-password" required')}
         </label>
         <label class="form-field"><span>Ulangi password baru</span>
-          <input type="password" name="password_confirm" minlength="8" maxlength="128" autocomplete="new-password" required>
+          ${passwordInput('name="password_confirm" minlength="8" maxlength="128" autocomplete="new-password" required')}
         </label>
         <button class="btn btn-ghost" type="submit">Simpan Password Baru</button>
       </form>

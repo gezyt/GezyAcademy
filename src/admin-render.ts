@@ -1,7 +1,7 @@
 import { formatRupiah, LIMITS, sortedFaqs, sortedPrograms, type SiteContent } from "./content";
 import { displayWa, enrollmentFinalPrice, formatTanggal, type ParticipantRow } from "./users";
 import type { BonusClaim, Certificate, PaymentProof } from "./fase3";
-import { esc } from "./render";
+import { esc, passwordInput } from "./render";
 
 export function adminLayout(title: string, body: string): string {
   return `<!doctype html>
@@ -14,6 +14,7 @@ export function adminLayout(title: string, body: string): string {
 </head>
 <body class="admin-body">
 ${body}
+<script src="/app.js" defer></script>
 </body>
 </html>`;
 }
@@ -42,7 +43,7 @@ export function renderAdminLogin(opts: { configured: boolean; error?: string }):
            ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
            <form method="post" action="/admin/login" class="admin-form">
              <label>Kata sandi admin
-               <input type="password" name="password" autocomplete="current-password" required autofocus>
+               ${passwordInput('name="password" autocomplete="current-password" required autofocus')}
              </label>
              <button class="btn btn-primary btn-large" type="submit">Masuk</button>
            </form>`
@@ -377,7 +378,7 @@ export function renderAdminPeserta(
               <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
               <input type="hidden" name="user_id" value="${row.user_id}">
               <label class="form-field"><span>Password baru peserta (minimal 8 karakter)</span>
-                <input type="text" name="password_new" minlength="8" maxlength="128" autocomplete="off" required>
+                ${passwordInput('name="password_new" minlength="8" maxlength="128" autocomplete="new-password" required')}
               </label>
               <button class="btn btn-ghost btn-small" type="submit">Reset Password</button>
               <small>Sesi login peserta yang lama langsung dicabut. Sampaikan password baru ini ke peserta lewat jalur aman.</small>
