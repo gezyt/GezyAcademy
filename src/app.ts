@@ -51,6 +51,7 @@ import {
   renderSertifikat,
 } from "./fase3-render";
 import { mkdirSync } from "node:fs";
+import * as oauth from "./oauth";
 import { basename, join } from "node:path";
 import {
   countEnrollments,
@@ -72,7 +73,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.4.3";
+export const VERSION = "0.5.0";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -469,6 +470,11 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
   }
 
   const app = new Elysia()
+    .get("/oauth/authorize", ({ request }) => oauth.authorize(db, request, getUserSession(db, request)?.user.id ?? null))
+    .post("/oauth/token", ({ request }) => oauth.token(db, request))
+    .get("/oauth/userinfo", ({ request }) => oauth.userinfo(db, request))
+    .post("/oauth/verify", ({ request }) => oauth.verify(db, request))
+    .get("/api/lms/directory", ({ request }) => oauth.directory(db, request))
     .get("/health", () =>
       Response.json(
         { status: "ok", app: "gezy-academy", version: VERSION },
@@ -706,12 +712,13 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       headers.append("set-cookie", clearReferralCookie());
       return new Response(null, { status: 302, headers });
     })
-    .get("/masuk", ({ request }) => {
-      if (getUserSession(db, request)) return redirect("/dashboard");
+    .get("/masuk", ({ request, query }) => {
+      const next = typeof query.next === "string" && query.next.startsWith("/oauth/authorize?") ? query.next : "";
+      if (getUserSession(db, request)) return redirect(next || "/dashboard");
       const { published } = getContent(db);
-      return htmlResponse(renderMasuk(published));
+      return htmlResponse(renderMasuk(published, { next }));
     })
-    .post("/masuk", async ({ request, body }) => {
+    .post("/masuk", async ({ request, body, query }) => {
       const { published } = getContent(db);
       const form = (body ?? {}) as FormBody;
       const waInput = str(form, "wa") ?? "";
@@ -742,7 +749,8 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
         return fail("Akun Anda sedang dinonaktifkan. Silakan hubungi admin Gezy Academy.", 403);
       }
       const { token } = createUserSession(db, user.id);
-      return redirect("/dashboard", { "set-cookie": userCookie(token, request) });
+      const next = typeof query.next === "string" && query.next.startsWith("/oauth/authorize?") ? query.next : "/dashboard";
+      return redirect(next, { "set-cookie": userCookie(token, request) });
     })
     .post("/keluar", ({ request, body }) => {
       const session = getUserSession(db, request);

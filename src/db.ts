@@ -59,6 +59,15 @@ export function openDb(path: string): Database {
 
   migrateFase3(db);
   migrateFase4(db);
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS oauth_codes (
+      code_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      redirect_uri TEXT NOT NULL, code_challenge TEXT NOT NULL, nonce TEXT NOT NULL DEFAULT '',
+      expires_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS oauth_tokens (
+      access_hash TEXT PRIMARY KEY, refresh_hash TEXT NOT NULL UNIQUE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL);
+  `);
   seedIfEmpty(db);
   return db;
 }

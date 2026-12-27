@@ -149,7 +149,7 @@ ${footer(content)}`;
 
 export function renderMasuk(
   content: SiteContent,
-  opts: { error?: string; wa?: string } = {},
+  opts: { error?: string; wa?: string; next?: string } = {},
 ): string {
   const body = `
 ${header(content)}
@@ -159,7 +159,7 @@ ${header(content)}
       <h1>Masuk ke Gezy Academy</h1>
       <p>Masuk memakai nomor WhatsApp yang Anda daftarkan dan password buatan Anda sendiri.</p>
       ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
-      <form method="post" action="/masuk" class="admin-form">
+      <form method="post" action="/masuk${opts.next ? `?next=${encodeURIComponent(opts.next)}` : ""}" class="admin-form">
         <label class="form-field"><span>Nomor WhatsApp</span>
           <input type="tel" name="wa" value="${esc(opts.wa ?? "")}" maxlength="20" autocomplete="username" inputmode="tel" placeholder="Contoh: 08127654329" required autofocus>
         </label>

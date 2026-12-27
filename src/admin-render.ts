@@ -10,12 +10,12 @@ export function adminLayout(title: string, body: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} — Admin Gezy Academy</title>
-<link rel="stylesheet" href="/styles.css?v=0.4.3">
+<link rel="stylesheet" href="/styles.css?v=0.5.0">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.4.3" defer></script>
+<script src="/app.js?v=0.5.0" defer></script>
 </body>
 </html>`;
 }
