@@ -30,6 +30,23 @@ export function waLink(adminWhatsapp: string, text: string): string | null {
   return `https://wa.me/${normalized}?text=${encodeURIComponent(text)}`;
 }
 
+// Background animasi gabungan GezyBG: jaringan partikel (canvas, digerakkan
+// app.js) + tiga lapis gelombang SVG bergeser parallax di bagian bawah.
+// Murni dekorasi: aria-hidden, tidak menerima klik, hilang saat cetak,
+// dan diam untuk pengguna prefers-reduced-motion.
+export function animatedBackground(): string {
+  const wave = (cls: string, y: number, amp: number) => {
+    const path = `M0 ${y} q90 ${-amp} 180 0 ${"t180 0 ".repeat(15)}L2880 320 L0 320 Z`;
+    return `<svg class="bg-wave ${cls}" viewBox="0 0 2880 320" preserveAspectRatio="none" aria-hidden="true"><path d="${path}"/></svg>`;
+  };
+  return `<div class="bg-anim" aria-hidden="true">
+<canvas id="bg-particles"></canvas>
+${wave("bg-wave-1", 205, 80)}
+${wave("bg-wave-2", 225, 65)}
+${wave("bg-wave-3", 245, 50)}
+</div>`;
+}
+
 export function layout(title: string, body: string, opts: { preview?: boolean } = {}): string {
   return `<!doctype html>
 <html lang="id">
@@ -38,12 +55,13 @@ export function layout(title: string, body: string, opts: { preview?: boolean } 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
-<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/styles.css?v=0.4.2">
 </head>
 <body>
+${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js" defer></script>
+<script src="/app.js?v=0.4.2" defer></script>
 </body>
 </html>`;
 }
@@ -151,7 +169,6 @@ ${header(content, { loggedIn: opts.loggedIn })}
 <main>
   ${content.settings.announcement ? `<div class="announcement">${esc(content.settings.announcement)}</div>` : ""}
   <section class="hero">
-    <canvas id="particles" aria-hidden="true"></canvas>
     <div class="hero-glow" aria-hidden="true"></div>
     <div class="hero-inner">
       <div class="hero-copy">

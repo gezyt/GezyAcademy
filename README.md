@@ -2,7 +2,7 @@
 
 Aplikasi web penawaran program pelatihan pemanfaatan Muse dan membangun aplikasi, untuk guru dan umum. Belajar online/live lewat Google Meet/Zoom dengan materi dan tugas di LMS.
 
-Versi **0.4.1 — Fase 4 + tombol mata kata sandi**: landing page penawaran, panel admin pengelola isi, akun peserta (nomor WhatsApp sebagai username, password dibuat sendiri, tanpa verifikasi WA/OTP), dashboard peserta, admin peserta, upload bukti pembayaran, klaim bonus aplikasi, sertifikat dengan verifikasi publik, ringkasan pendapatan, kupon promo, pengingat peserta belum bayar, dan referral ajak teman dengan poin 10%. Pembayaran tetap manual (transfer lalu upload bukti), belum ada payment gateway.
+Versi **0.4.2 — background animasi partikel + gelombang** (sebelumnya 0.4.1 Fase 4 + tombol mata kata sandi): landing page penawaran, panel admin pengelola isi, akun peserta (nomor WhatsApp sebagai username, password dibuat sendiri, tanpa verifikasi WA/OTP), dashboard peserta, admin peserta, upload bukti pembayaran, klaim bonus aplikasi, sertifikat dengan verifikasi publik, ringkasan pendapatan, kupon promo, pengingat peserta belum bayar, dan referral ajak teman dengan poin 10%. Pembayaran tetap manual (transfer lalu upload bukti), belum ada payment gateway.
 
 ## Teknologi
 

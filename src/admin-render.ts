@@ -1,7 +1,7 @@
 import { formatRupiah, LIMITS, sortedFaqs, sortedPrograms, type SiteContent } from "./content";
 import { displayWa, enrollmentFinalPrice, formatTanggal, type ParticipantRow } from "./users";
 import type { BonusClaim, Certificate, PaymentProof } from "./fase3";
-import { esc, passwordInput } from "./render";
+import { animatedBackground, esc, passwordInput } from "./render";
 
 export function adminLayout(title: string, body: string): string {
   return `<!doctype html>
@@ -10,11 +10,12 @@ export function adminLayout(title: string, body: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} — Admin Gezy Academy</title>
-<link rel="stylesheet" href="/styles.css">
+<link rel="stylesheet" href="/styles.css?v=0.4.2">
 </head>
 <body class="admin-body">
+${animatedBackground()}
 ${body}
-<script src="/app.js" defer></script>
+<script src="/app.js?v=0.4.2" defer></script>
 </body>
 </html>`;
 }
