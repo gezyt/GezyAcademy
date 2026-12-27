@@ -64,6 +64,10 @@ export interface SiteContent {
     title: string;
     subtitle: string;
     ctaText: string;
+    /** Teks tombol kedua di hero; kosong = tombol disembunyikan. */
+    secondaryCtaText: string;
+    /** Chip kecil di bawah tombol hero, satu teks per chip. */
+    chips: string[];
     promoBanner: string;
     registrationOpen: boolean;
   };
@@ -83,6 +87,8 @@ export const LIMITS = {
   title: 120,
   subtitle: 320,
   ctaText: 40,
+  chipLine: 60,
+  maxChips: 6,
   promoBanner: 200,
   programName: 80,
   tagline: 120,
@@ -111,6 +117,8 @@ export function seedContent(): SiteContent {
       subtitle:
         "Gezy Academy adalah pelatihan pemanfaatan Muse dan membangun aplikasi, dibimbing langsung dari pengalaman nyata membangun ekosistem Gezy. Belajar live lewat Google Meet/Zoom, materi dan tugas di LMS, praktik dari masalah kerja Anda sendiri.",
       ctaText: "Daftar Sekarang",
+      secondaryCtaText: "Lihat Bonus Aplikasi",
+      chips: ["Online/live Google Meet & Zoom", "Materi & tugas di LMS", "Untuk guru dan umum"],
       promoBanner: "Batch perdana Gezy Academy — harga perkenalan, kuota dan jadwal diumumkan menyusul.",
       registrationOpen: true,
     },
@@ -334,7 +342,28 @@ export function seedContent(): SiteContent {
 }
 
 /** Lengkapi kolom baru pada konten lama (database Fase 1) agar tidak rusak. */
+export const DEFAULT_HERO_SECONDARY_CTA = "Lihat Bonus Aplikasi";
+export const DEFAULT_HERO_CHIPS = [
+  "Online/live Google Meet & Zoom",
+  "Materi & tugas di LMS",
+  "Untuk guru dan umum",
+];
+
 export function normalizeContent(content: SiteContent): SiteContent {
+  // Konten lama belum punya tombol kedua & chip hero: isi bawaan yang sama
+  // dengan tampilan sebelumnya. String/array kosong yang disengaja admin
+  // (menyembunyikan tombol/chip) tetap dihormati.
+  if (typeof content.hero.secondaryCtaText !== "string") {
+    content.hero.secondaryCtaText = DEFAULT_HERO_SECONDARY_CTA;
+  }
+  if (!Array.isArray(content.hero.chips)) {
+    content.hero.chips = [...DEFAULT_HERO_CHIPS];
+  } else {
+    content.hero.chips = content.hero.chips
+      .filter((chip): chip is string => typeof chip === "string" && chip.trim() !== "")
+      .map((chip) => chip.trim().slice(0, LIMITS.chipLine))
+      .slice(0, LIMITS.maxChips);
+  }
   const ref = (content.referral ?? {}) as Partial<ReferralSettings>;
   const clampInt = (value: unknown, fallback: number, min: number, max: number) =>
     typeof value === "number" && Number.isFinite(value)

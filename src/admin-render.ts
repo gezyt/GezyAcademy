@@ -10,12 +10,12 @@ export function adminLayout(title: string, body: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} — Admin Gezy Academy</title>
-<link rel="stylesheet" href="/styles.css?v=0.4.2">
+<link rel="stylesheet" href="/styles.css?v=0.4.3">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.4.2" defer></script>
+<script src="/app.js?v=0.4.3" defer></script>
 </body>
 </html>`;
 }
@@ -176,7 +176,9 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
         <div class="form-grid">
           ${field("Label kecil di atas judul", textInput("hero_badge", content.hero.badge, LIMITS.badge))}
           ${field("Teks tombol utama", textInput("hero_cta", content.hero.ctaText, LIMITS.ctaText))}
+          ${field("Teks tombol kedua (kosongkan untuk menyembunyikan)", textInput("hero_cta2", content.hero.secondaryCtaText, LIMITS.ctaText))}
         </div>
+        ${field("Chip di bawah tombol hero (satu chip per baris, maks. 6)", textArea("hero_chips", content.hero.chips.join("\n"), LIMITS.chipLine * LIMITS.maxChips + LIMITS.maxChips, 4), "Chip harga \u201cMulai Rp\u2026\u201d otomatis dari program termurah, tidak perlu ditulis di sini.")}
         ${field("Judul besar", textInput("hero_title", content.hero.title, LIMITS.title))}
         ${field("Subjudul", textArea("hero_subtitle", content.hero.subtitle, LIMITS.subtitle))}
         ${field("Banner promo (kosongkan untuk menyembunyikan)", textInput("hero_promo", content.hero.promoBanner, LIMITS.promoBanner))}

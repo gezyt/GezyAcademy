@@ -55,13 +55,13 @@ export function layout(title: string, body: string, opts: { preview?: boolean } 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
-<link rel="stylesheet" href="/styles.css?v=0.4.2">
+<link rel="stylesheet" href="/styles.css?v=0.4.3">
 </head>
 <body>
 ${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js?v=0.4.2" defer></script>
+<script src="/app.js?v=0.4.3" defer></script>
 </body>
 </html>`;
 }
@@ -178,12 +178,10 @@ ${header(content, { loggedIn: opts.loggedIn })}
         ${content.hero.promoBanner ? `<p class="promo-banner">${esc(content.hero.promoBanner)}</p>` : ""}
         <div class="hero-actions">
           <a class="btn btn-primary btn-large" href="#level">${esc(content.hero.ctaText)}</a>
-          <a class="btn btn-ghost btn-large" href="#bonus">Lihat Bonus Aplikasi</a>
+          ${content.hero.secondaryCtaText ? `<a class="btn btn-ghost btn-large" href="#bonus">${esc(content.hero.secondaryCtaText)}</a>` : ""}
         </div>
         <ul class="hero-chips">
-          <li>Online/live Google Meet &amp; Zoom</li>
-          <li>Materi &amp; tugas di LMS</li>
-          <li>Untuk guru dan umum</li>
+          ${content.hero.chips.map((chip) => `<li>${esc(chip)}</li>`).join("\n          ")}
           ${cheapest ? `<li>Mulai ${esc(formatRupiah(cheapest.price))}</li>` : ""}
         </ul>
       </div>

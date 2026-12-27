@@ -72,7 +72,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.4.2";
+export const VERSION = "0.4.3";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -243,6 +243,15 @@ export function applyAdminForm(current: SiteContent, body: FormBody): SiteConten
   next.hero.title = clean(str(body, "hero_title"), next.hero.title, LIMITS.title) || next.hero.title;
   next.hero.subtitle = clean(str(body, "hero_subtitle"), next.hero.subtitle, LIMITS.subtitle);
   next.hero.ctaText = clean(str(body, "hero_cta"), next.hero.ctaText, LIMITS.ctaText) || next.hero.ctaText;
+  next.hero.secondaryCtaText = clean(str(body, "hero_cta2"), next.hero.secondaryCtaText, LIMITS.ctaText);
+  const chipsRaw = str(body, "hero_chips");
+  if (chipsRaw !== undefined) {
+    next.hero.chips = chipsRaw
+      .split(/\r?\n/)
+      .map((line) => line.trim().slice(0, LIMITS.chipLine))
+      .filter((line) => line !== "")
+      .slice(0, LIMITS.maxChips);
+  }
   next.hero.promoBanner = clean(str(body, "hero_promo"), next.hero.promoBanner, LIMITS.promoBanner);
   if (str(body, "hero_title") !== undefined) {
     next.hero.registrationOpen = str(body, "hero_open") === "1";
