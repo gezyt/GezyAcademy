@@ -55,13 +55,13 @@ export function layout(title: string, body: string, opts: { preview?: boolean } 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
-<link rel="stylesheet" href="/styles.css?v=0.5.0">
+<link rel="stylesheet" href="/styles.css?v=0.5.1">
 </head>
 <body>
 ${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js?v=0.5.0" defer></script>
+<script src="/app.js?v=0.5.1" defer></script>
 </body>
 </html>`;
 }
@@ -100,6 +100,7 @@ export function footer(content: SiteContent): string {
       <a href="/admin">Panel Admin</a>
     </nav>
   </div>
+  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.5.1</p></div>
 </footer>`;
 }
 

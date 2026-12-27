@@ -73,7 +73,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.5.0";
+export const VERSION = "0.5.1";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";

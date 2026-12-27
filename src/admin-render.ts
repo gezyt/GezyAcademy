@@ -10,27 +10,27 @@ export function adminLayout(title: string, body: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} — Admin Gezy Academy</title>
-<link rel="stylesheet" href="/styles.css?v=0.5.0">
+<link rel="stylesheet" href="/styles.css?v=0.5.1">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.5.0" defer></script>
+<script src="/app.js?v=0.5.1" defer></script>
 </body>
 </html>`;
 }
 
 export function adminNav(csrf: string, active: string): string {
-  const item = (href: string, label: string, key: string) =>
-    `<a class="btn ${active === key ? "btn-primary" : "btn-ghost"} btn-small" href="${href}">${label}</a>`;
-  return `<div class="admin-actions">
-    ${item("/admin/ringkasan", "Ringkasan", "ringkasan")}
-    ${item("/admin", "Isi Penawaran", "konten")}
-    ${item("/admin/peserta", "Peserta", "peserta")}
-    ${item("/admin/klaim-bonus", "Klaim Bonus", "klaim")}
-    ${item("/admin/kupon", "Kupon Promo", "kupon")}
-    ${item("/admin/referral", "Referral & Poin", "referral")}
-  </div>`;
+  const item = (href: string, icon: string, label: string, key: string) =>
+    `<a class="admin-side-item ${active === key ? "is-active" : ""}" href="${href}"><span class="admin-side-icon" aria-hidden="true">${icon}</span><span>${label}</span></a>`;
+  return `<aside class="admin-sidebar" aria-label="Navigasi admin"><nav>
+    ${item("/admin/ringkasan", "📊", "Ringkasan", "ringkasan")}
+    ${item("/admin", "📝", "Isi Penawaran", "konten")}
+    ${item("/admin/peserta", "👥", "Peserta", "peserta")}
+    ${item("/admin/klaim-bonus", "🎁", "Klaim Bonus", "klaim")}
+    ${item("/admin/kupon", "🎟️", "Kupon Promo", "kupon")}
+    ${item("/admin/referral", "🤝", "Referral & Poin", "referral")}
+  </nav></aside>`;
 }
 
 export function renderAdminLogin(opts: { configured: boolean; error?: string }): string {

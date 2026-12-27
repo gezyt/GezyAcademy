@@ -606,3 +606,36 @@ p { margin: 0 0 1em; }
 .password-toggle .icon-eye-off { display: none; }
 .password-toggle.is-showing .icon-eye { display: none; }
 .password-toggle.is-showing .icon-eye-off { display: block; }
+
+/* Shell keluarga Gezy (0.5.1): header fixed, footer dua baris di tengah,
+   sidebar admin kiri fixed, HP bar ikon bawah. */
+body { padding-top: 66px; }
+.site-header { position: fixed; left: 0; right: 0; top: 0; height: 66px; }
+.family-footer { text-align: center; margin-top: 2.2rem; color: var(--muted); }
+.family-footer p { margin: 0.15rem 0; }
+.admin-sidebar {
+  position: fixed; left: 0; top: 66px; bottom: 0; width: 212px; z-index: 45;
+  padding: 1rem 0.7rem; background: rgba(7, 11, 36, 0.82);
+  border-right: 1px solid rgba(196,181,253,0.18); backdrop-filter: blur(14px);
+}
+.admin-sidebar nav { display: grid; gap: 0.35rem; }
+.admin-side-item {
+  display: flex; align-items: center; gap: 0.65rem; padding: 0.65rem 0.8rem;
+  border-radius: 12px; color: var(--muted); text-decoration: none; font-weight: 600;
+}
+.admin-side-item:hover { color: var(--ink); background: rgba(255,255,255,0.06); }
+.admin-side-item.is-active { color: #fff; background: linear-gradient(90deg, rgba(124,92,255,.55), rgba(47,123,255,.45)); }
+.admin-main { margin-left: 212px; max-width: none; }
+.admin-main > * { max-width: 1240px; margin-left: auto; margin-right: auto; }
+@media (max-width: 760px) {
+  .admin-sidebar {
+    top: auto; bottom: 0; left: 0; right: 0; width: auto; height: 64px;
+    padding: 0.35rem 0.4rem calc(0.35rem + env(safe-area-inset-bottom));
+    border-right: 0; border-top: 1px solid rgba(196,181,253,0.25);
+  }
+  .admin-sidebar nav { display: flex; justify-content: space-around; }
+  .admin-side-item { flex-direction: column; gap: 0.1rem; padding: 0.3rem 0.35rem; font-size: 0.62rem; text-align: center; }
+  .admin-side-icon { font-size: 1.15rem; }
+  .admin-main { margin-left: 0; padding-bottom: 6rem; }
+}
+@media print { .admin-sidebar, .site-header { display: none; } body { padding-top: 0; } .admin-main { margin-left: 0; } }
