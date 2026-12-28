@@ -33,7 +33,7 @@ export function paidPrograms(db: Database, userId: number): string[] {
 
 export function claimsFor(db: Database, userId: number) {
   const user = getUserById(db, userId);
-  if (!user || user.status !== "active") return null;
+  if (!user || user.status !== "active" || user.lms_access !== 1) return null;
   return {
     sub: String(user.id), name: user.nama, username: user.wa_normalized,
     roles: ["student"], programs: paidPrograms(db, user.id),
@@ -139,7 +139,7 @@ export function directory(db: Database, request: Request): Response {
     .map((p) => ({ slug: p.slug, name: p.name }));
   const rows = db.query(`SELECT u.id,u.nama,u.wa_normalized,e.program_slug
     FROM enrollments e JOIN users u ON u.id=e.user_id
-    WHERE e.payment_status='paid' AND e.status!='cancelled' AND u.status='active'`).all() as
+    WHERE e.payment_status='paid' AND e.status!='cancelled' AND u.status='active' AND u.lms_access=1`).all() as
     { id: number; nama: string; wa_normalized: string; program_slug: string }[];
   return json({ programs, participants: rows.map((r) => ({
     sub: String(r.id), name: r.nama, username: r.wa_normalized, program: r.program_slug })) });

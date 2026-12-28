@@ -74,7 +74,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.6.0";
+export const VERSION = "0.7.0";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -938,6 +938,10 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
               ? "Akun peserta dinonaktifkan dan sesinya dicabut."
               : query.pesan === "akun-aktif"
                 ? "Akun peserta diaktifkan kembali."
+                : query.pesan === "lms-boleh"
+                  ? "Peserta kini boleh masuk GezyLMS pelatihan."
+                  : query.pesan === "lms-dilarang"
+                    ? "Peserta kini tidak bisa masuk GezyLMS pelatihan; token LMS-nya dicabut."
                 : query.pesan === "password-direset"
                   ? "Password peserta direset dan sesi lamanya dicabut."
                   : query.pesan === "akun-dihapus"
@@ -1059,6 +1063,19 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const status = str(form, "status") === "disabled" ? "disabled" : "active";
       if (Number.isFinite(userId)) setUserStatus(db, userId, status);
       return redirect(`/admin/peserta?pesan=${status === "disabled" ? "akun-nonaktif" : "akun-aktif"}`);
+    })
+    .post("/admin/peserta/akses-lms", ({ request, body }) => {
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const form = (body ?? {}) as FormBody;
+      if (!originOk(request) || str(form, "csrf") !== session.csrf) return htmlResponse("Permintaan ditolak.", 403);
+      const userId = Number.parseInt(str(form, "user_id") ?? "", 10);
+      const boleh = str(form, "lms_access") === "1" ? 1 : 0;
+      if (Number.isFinite(userId)) {
+        db.query("UPDATE users SET lms_access=? WHERE id=?").run(boleh, userId);
+        if (!boleh) db.query("DELETE FROM oauth_tokens WHERE user_id=?").run(userId);
+      }
+      return redirect(`/admin/peserta?pesan=${boleh ? "lms-boleh" : "lms-dilarang"}`);
     })
     .post("/admin/peserta/reset-password", async ({ request, body }) => {
       const session = getSession(db, request);
@@ -1221,7 +1238,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const msg = query.pesan === "restore-ok" ? "Restore selesai. Database kini berisi data dari berkas backup; salinan pra-restore tersimpan di samping database."
         : undefined;
       const err = typeof query.gagal === "string" ? query.gagal : undefined;
-      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/styles.css?v=0.6.0"></head>
+      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/styles.css?v=0.7.0"></head>
 <body class="admin-body"><header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Backup & Restore</span><form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${session.csrf}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
 <main class="admin-main">${msg ? `<p class="form-success" role="status">${msg}</p>` : ""}${err ? `<p class="form-error" role="alert">${err}</p>` : ""}
 ${adminNav(session.csrf, "backup")}

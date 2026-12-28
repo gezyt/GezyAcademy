@@ -54,3 +54,29 @@ describe("Penyedia login LMS pelatihan", () => {
     expect(denied.status).toBe(401);
   });
 });
+
+describe("Akses LMS per peserta (0.7.0)", () => {
+  test("lms_access=0 ditolak authorize dan hilang dari directory", async () => {
+    const db = openDb(":memory:");
+    const app = createApp({ db, adminPassword: "admin-test", publicDir: `${import.meta.dir}/../public` });
+    const hash = await Bun.password.hash("password-peserta");
+    const user = createUser(db, { nama: "Peserta Dilarang", waNormalized: "628999888777", passwordHash: hash });
+    const enr = createEnrollment(db, { userId: user.id, programSlug: "level-1-kenal-mahir-muse", programName: "Level 1", price: 75000 });
+    setEnrollmentPaid(db, enr.id, true);
+    db.query("UPDATE users SET lms_access=0 WHERE id=?").run(user.id);
+    const login = await app.handle(new Request("http://localhost/masuk", {
+      method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ wa: "08999888777", password: "password-peserta" }).toString(),
+    }));
+    const cookie = login.headers.get("set-cookie")!.split(";")[0];
+    const challenge = createHash("sha256").update("verifier-uji-yang-cukup-panjang-1234567890").digest("base64url");
+    const auth = await app.handle(new Request(
+      `http://localhost/oauth/authorize?response_type=code&client_id=gezylms-pelatihan&redirect_uri=${encodeURIComponent("https://lms.gezytech.web.id/auth/callback")}&state=xyz&code_challenge=${challenge}&code_challenge_method=S256`,
+      { headers: { cookie } }));
+    expect(auth.status).not.toBe(302);
+    const dir = await app.handle(new Request("http://localhost/api/lms/directory", {
+      headers: { authorization: `Bearer ${SECRET}` } }));
+    const body = await dir.json() as { participants: unknown[] };
+    expect(body.participants.length).toBe(0);
+  });
+});

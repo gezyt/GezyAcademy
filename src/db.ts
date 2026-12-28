@@ -82,6 +82,7 @@ function addColumnIfMissing(db: Database, table: string, column: string, definit
 
 /** Fase 3: bukti bayar, klaim bonus, sertifikat, kupon, pengingat. */
 function migrateFase3(db: Database): void {
+  addColumnIfMissing(db, "users", "lms_access", "INTEGER NOT NULL DEFAULT 1");
   addColumnIfMissing(db, "enrollments", "original_price", "INTEGER");
   addColumnIfMissing(db, "enrollments", "coupon_code", "TEXT");
   addColumnIfMissing(db, "enrollments", "discount_amount", "INTEGER NOT NULL DEFAULT 0");

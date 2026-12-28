@@ -6,6 +6,7 @@ export interface User {
   wa_normalized: string;
   password_hash: string;
   status: "active" | "disabled";
+  lms_access: number;
   created_at: string;
   referral_code: string | null;
   referred_by: number | null;
@@ -34,6 +35,7 @@ export interface ParticipantRow extends Enrollment {
   user_nama: string;
   wa_normalized: string;
   user_status: "active" | "disabled";
+  user_lms_access: number;
   user_created_at: string;
   referral_code: string | null;
   referred_by: number | null;
@@ -183,7 +185,7 @@ export function listParticipants(db: Database, filter: ParticipantFilter = {}): 
   }
   return db
     .query(
-      `SELECT e.*, u.nama AS user_nama, u.wa_normalized, u.status AS user_status,
+      `SELECT e.*, u.nama AS user_nama, u.wa_normalized, u.status AS user_status, u.lms_access AS user_lms_access,
               u.created_at AS user_created_at, u.referral_code, u.referred_by,
               ru.referral_code AS referrer_code
        FROM enrollments e JOIN users u ON u.id = e.user_id

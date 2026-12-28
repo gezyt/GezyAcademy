@@ -11,12 +11,12 @@ export function adminLayout(title: string, body: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} — Admin Gezy Academy</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="/styles.css?v=0.6.0">
+<link rel="stylesheet" href="/styles.css?v=0.7.0">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.6.0" defer></script>
+<script src="/app.js?v=0.7.0" defer></script>
 </body>
 </html>`;
 }
@@ -281,7 +281,7 @@ export function renderAdminPeserta(
         <td data-label="Peserta">
           <strong>${esc(row.user_nama)}</strong><br>
           <span class="table-muted">${esc(displayWa(row.wa_normalized))}</span>
-          ${row.user_status === "disabled" ? `<br><span class="status-badge is-disabled">Akun nonaktif</span>` : ""}
+          ${row.user_status === "disabled" ? `<br><span class="status-badge is-disabled">Akun nonaktif</span>` : ""}${row.user_lms_access !== 1 ? `<br><span class="status-badge is-disabled">Tidak bisa masuk LMS</span>` : ""}
         </td>
         <td data-label="Program">${esc(row.program_name)}</td>
         <td data-label="Harga">
@@ -376,6 +376,12 @@ export function renderAdminPeserta(
             <input type="hidden" name="user_id" value="${row.user_id}">
             <input type="hidden" name="status" value="${row.user_status === "disabled" ? "active" : "disabled"}">
             <button class="btn btn-ghost btn-small" type="submit">${row.user_status === "disabled" ? "Aktifkan Akun" : "Nonaktifkan Akun"}</button>
+          </form>
+          <form method="post" action="/admin/peserta/akses-lms">
+            <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
+            <input type="hidden" name="user_id" value="${row.user_id}">
+            <input type="hidden" name="lms_access" value="${row.user_lms_access === 1 ? "0" : "1"}">
+            <button class="btn btn-ghost btn-small" type="submit">${row.user_lms_access === 1 ? "Tutup Akses LMS" : "Buka Akses LMS"}</button>
           </form>
           <details class="participant-more">
             <summary>Reset password / hapus</summary>
