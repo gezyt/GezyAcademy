@@ -10,12 +10,13 @@ export function adminLayout(title: string, body: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} — Admin Gezy Academy</title>
-<link rel="stylesheet" href="/styles.css?v=0.5.1">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="/styles.css?v=0.6.0">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.5.1" defer></script>
+<script src="/app.js?v=0.6.0" defer></script>
 </body>
 </html>`;
 }
@@ -30,6 +31,7 @@ export function adminNav(csrf: string, active: string): string {
     ${item("/admin/klaim-bonus", "🎁", "Klaim Bonus", "klaim")}
     ${item("/admin/kupon", "🎟️", "Kupon Promo", "kupon")}
     ${item("/admin/referral", "🤝", "Referral & Poin", "referral")}
+    ${item("/admin/backup", "💾", "Backup & Restore", "backup")}
   </nav></aside>`;
 }
 

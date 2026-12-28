@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { LIMITS, visibleBonus, type Program, type ProgramStatus, type SiteContent } from "./content";
 import { getContent, publishDraft, saveDraft } from "./db";
-import { renderAdmin, renderAdminLogin, renderAdminPeserta } from "./admin-render";
+import { adminNav, renderAdmin, renderAdminLogin, renderAdminPeserta } from "./admin-render";
 import { renderLanding, renderNotFound } from "./render";
 import { renderDashboard, renderDaftarForm, renderMasuk } from "./user-render";
 import {
@@ -52,6 +52,7 @@ import {
 } from "./fase3-render";
 import { mkdirSync } from "node:fs";
 import * as oauth from "./oauth";
+import { backupBytes, restoreFromBytes } from "./backup";
 import { basename, join } from "node:path";
 import {
   countEnrollments,
@@ -73,7 +74,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.5.1";
+export const VERSION = "0.6.0";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -487,6 +488,9 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
         headers: { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=3600", ...SECURITY_HEADERS },
       });
     })
+    .get("/favicon.svg", async () => new Response(Bun.file(`${publicDir}/favicon.svg`), {
+        headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400", ...SECURITY_HEADERS },
+      }))
     .get("/app.js", async () => {
       const file = Bun.file(`${publicDir}/app.js`);
       return new Response(file, {
@@ -1209,6 +1213,54 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
     .get("/sertifikat/:code", ({ params }) => {
       const cert = getCertificateByCode(db, params.code);
       return htmlResponse(renderSertifikat(cert), cert ? 200 : 404);
+    })
+    .get("/admin/backup", ({ request, query }) => {
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const msg = query.pesan === "restore-ok" ? "Restore selesai. Database kini berisi data dari berkas backup; salinan pra-restore tersimpan di samping database."
+        : undefined;
+      const err = typeof query.gagal === "string" ? query.gagal : undefined;
+      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/styles.css?v=0.6.0"></head>
+<body class="admin-body"><header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Backup & Restore</span><form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${session.csrf}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
+<main class="admin-main">${msg ? `<p class="form-success" role="status">${msg}</p>` : ""}${err ? `<p class="form-error" role="alert">${err}</p>` : ""}
+${adminNav(session.csrf, "backup")}
+<section class="admin-section"><h2>Backup</h2><p>Unduh salinan lengkap database (peserta, enrollment, pembayaran, sertifikat, kupon, referral, isi penawaran).</p>
+<p><a class="btn btn-primary" href="/admin/backup/unduh">Unduh Backup Database</a></p></section>
+<section class="admin-section"><h2>Restore</h2><p>Unggah berkas backup Gezy Academy. Isi database saat ini diganti isi backup; salinan pra-restore otomatis tersimpan di samping database. Sesi peserta dan admin ikut terganti.</p>
+<form method="post" action="/admin/backup/restore" enctype="multipart/form-data" class="admin-form">
+<input type="hidden" name="csrf" value="${session.csrf}">
+<label class="form-field"><span>Berkas backup (.db)</span><input type="file" name="backup" accept=".db,.sqlite" required></label>
+<label class="check-field"><input type="checkbox" name="konfirmasi" value="1" required> Saya paham isi database saat ini akan diganti isi berkas backup ini.</label>
+<button class="btn btn-primary" type="submit">Restore Database</button></form></section>
+</main></body></html>`);
+    })
+    .get("/admin/backup/unduh", ({ request }) => {
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      if (!getSession(db, request)) return redirect("/admin/login");
+      const stamp = new Date().toISOString().slice(0, 19).replaceAll(/[:T]/g, "-");
+      return new Response(backupBytes(db), { headers: {
+        "content-type": "application/octet-stream",
+        "content-disposition": `attachment; filename="gezy-academy-backup-${stamp}.db"`,
+        ...SECURITY_HEADERS } });
+    })
+    .post("/admin/backup/restore", async ({ request, body }) => {
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const form = (body ?? {}) as Record<string, unknown>;
+      if (!originOk(request) || form.csrf !== session.csrf) return htmlResponse("Permintaan ditolak.", 403);
+      const fail = (m: string) => redirect(`/admin/backup?gagal=${encodeURIComponent(m)}`);
+      if (form.konfirmasi !== "1") return fail("Centang konfirmasi dulu sebelum restore.");
+      const file = form.backup;
+      if (!(file instanceof File)) return fail("Pilih berkas backup dulu.");
+      if (file.size > 100 * 1024 * 1024) return fail("Berkas backup terlalu besar (maks 100 MB).");
+      try {
+        restoreFromBytes(db, new Uint8Array(await file.arrayBuffer()));
+      } catch (e) {
+        return fail(e instanceof Error ? e.message : "Restore gagal.");
+      }
+      return redirect("/admin/backup?pesan=restore-ok");
     })
     .get("/admin/ringkasan", ({ request, query }) => {
       if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
