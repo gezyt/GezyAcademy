@@ -424,7 +424,7 @@ ${participantFooter()}`;
   return layout("Dashboard Saya — Gezy Academy", body);
 }
 
-// Profil peserta (0.9.1): ubah nama + unggah/ganti/hapus foto profil.
+// Profil peserta (0.9.2): ubah nama + unggah/ganti/hapus foto profil.
 // Foto dipotong persegi di browser (app.js) sebelum terkirim; server
 // memvalidasi isi berkas dan batas ukuran yang dinyatakan di form.
 export function renderProfil(

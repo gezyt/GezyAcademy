@@ -136,7 +136,10 @@ function issueTokens(db: Database, userId: number, nonce: string, request: Reque
   db.query("INSERT INTO oauth_tokens (access_hash,refresh_hash,user_id,expires_at) VALUES (?,?,?,?)")
     .run(sha256(access), sha256(refresh), userId, new Date(Date.now() + 7 * 86400_000).toISOString());
   const now = Math.floor(Date.now() / 1000);
-  const iss = (process.env.ACADEMY_ISSUER ?? new URL(request.url).origin).replace(/\/$/, "");
+  const fwdHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const fwdProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  const origin = fwdHost ? `${fwdProto || "https"}://${fwdHost}` : new URL(request.url).origin;
+  const iss = (process.env.ACADEMY_ISSUER ?? origin).replace(/\/$/, "");
   const payload = { ...claims, iss, aud: LMS_CLIENT_ID, iat: now, exp: now + 900, nonce };
   const idToken = `${b64url(Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })))}.${b64url(Buffer.from(JSON.stringify(payload)))}.`;
   return json({ access_token: access, id_token: idToken, refresh_token: refresh, token_type: "Bearer", expires_in: 900 });

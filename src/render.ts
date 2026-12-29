@@ -47,13 +47,13 @@ ${wave("bg-wave-3", 245, 50)}
 </div>`;
 }
 
-// Tema gelap/terang pola keluarga Gezy (0.9.1, kata Pak Gun 29 Des 2026):
+// Tema gelap/terang pola keluarga Gezy (0.9.2, kata Pak Gun 29 Des 2026):
 // bawaan gelap seperti identitas Academy; pilihan pengguna tersimpan di
 // localStorage dan diterapkan script kecil di head sebelum CSS dirender
 // supaya tidak berkedip.
 export function themeInitScript(): string {
   // Berkas terpisah, bukan inline: CSP script-src 'self' memblokir inline.
-  return `<script src="/theme-init.js?v=0.9.1"></script>`;
+  return `<script src="/theme-init.js?v=0.9.2"></script>`;
 }
 
 export function themeToggleButton(): string {
@@ -70,18 +70,18 @@ export function layout(title: string, body: string, opts: { preview?: boolean } 
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.9.1">
+<link rel="stylesheet" href="/styles.css?v=0.9.2">
 </head>
 <body>
 ${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js?v=0.9.1" defer></script>
+<script src="/app.js?v=0.9.2" defer></script>
 </body>
 </html>`;
 }
 
-// Lonceng notifikasi pola keluarga Gezy (0.9.1): ikon + angka belum
+// Lonceng notifikasi pola keluarga Gezy (0.9.2): ikon + angka belum
 // dibaca + panel daftar, diisi app.js dari /api/notifikasi. Mulai
 // tersembunyi; hanya tampil bila sesi admin/peserta dikenali server.
 export function bellButton(): string {
@@ -138,7 +138,7 @@ export function header(
 </header>`;
 }
 
-// Shell peserta pola keluarga Gezy (0.9.1): sidebar kiri fixed di
+// Shell peserta pola keluarga Gezy (0.9.2): sidebar kiri fixed di
 // laptop, bar ikon bawah di HP; footer dua baris fixed di tengah.
 // Halaman publik/landing tidak memakai shell ini.
 export function participantSidebar(active: string, csrf: string): string {
@@ -157,7 +157,7 @@ export function participantSidebar(active: string, csrf: string): string {
 }
 
 export function participantFooter(): string {
-  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.1</p></footer>`;
+  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.2</p></footer>`;
 }
 
 export function footer(content: SiteContent): string {
@@ -177,7 +177,7 @@ export function footer(content: SiteContent): string {
       <a href="/admin">Panel Admin</a>
     </nav>
   </div>
-  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.1</p></div>
+  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.2</p></div>
 </footer>`;
 }
 
