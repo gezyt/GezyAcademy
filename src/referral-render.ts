@@ -1,6 +1,6 @@
 import { formatRupiah, type SiteContent } from "./content";
 import { adminLayout, adminNav } from "./admin-render";
-import { esc, footer, header, layout } from "./render";
+import { bellButton, esc, header, layout, participantFooter, participantSidebar, themeToggleButton } from "./render";
 import { displayWa, formatTanggal, type User } from "./users";
 import {
   renderPromoText,
@@ -56,8 +56,9 @@ export function renderAjakTeman(
     .join("");
 
   const body = `
-${header(content, { loggedIn: true })}
-<main class="dashboard-main">
+${header(content, { loggedIn: true, user: opts.user })}
+${participantSidebar("ajak-teman", opts.csrf)}
+<main class="dashboard-main user-main">
   <div class="dashboard-inner referral-inner">
     <section class="dashboard-head">
       <div>
@@ -111,7 +112,7 @@ ${header(content, { loggedIn: true })}
     </section>
   </div>
 </main>
-${footer(content)}`;
+${participantFooter()}`;
   return layout("Ajak Rekan, Dapat Bonus — Gezy Academy", body);
 }
 
@@ -186,6 +187,8 @@ export function renderAdminReferral(
   const body = `<header class="site-header admin-header">
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a>
     <span class="admin-title">Panel Admin — Referral &amp; Poin</span>
+    ${bellButton()}
+    ${themeToggleButton()}
     <form method="post" action="/admin/logout">
       <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
       <button class="btn btn-ghost btn-small" type="submit">Keluar</button>

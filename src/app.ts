@@ -4,8 +4,17 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { LIMITS, visibleBonus, type Program, type ProgramStatus, type SiteContent } from "./content";
 import { getContent, publishDraft, saveDraft } from "./db";
 import { adminNav, renderAdmin, renderAdminLogin, renderAdminPenghubungLms, renderAdminPeserta } from "./admin-render";
-import { renderLanding, renderNotFound } from "./render";
-import { renderDashboard, renderDaftarForm, renderMasuk } from "./user-render";
+import { animatedBackground, bellButton, renderLanding, renderNotFound, themeInitScript, themeToggleButton } from "./render";
+import { renderDashboard, renderDaftarForm, renderMasuk, renderProfil } from "./user-render";
+import {
+  listNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+  notifyAdmin,
+  notifyUser,
+  unreadCount,
+  type Recipient,
+} from "./notifications";
 import {
   adminSummary,
   certificatesByEnrollment,
@@ -74,7 +83,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.8.1";
+export const VERSION = "0.9.0";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -491,6 +500,12 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
     .get("/favicon.svg", async () => new Response(Bun.file(`${publicDir}/favicon.svg`), {
         headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400", ...SECURITY_HEADERS },
       }))
+    .get("/theme-init.js", async () => {
+      const file = Bun.file(`${publicDir}/theme-init.js`);
+      return new Response(file, {
+        headers: { "content-type": "text/javascript; charset=utf-8", "cache-control": "public, max-age=3600", ...SECURITY_HEADERS },
+      });
+    })
     .get("/app.js", async () => {
       const file = Bun.file(`${publicDir}/app.js`);
       return new Response(file, {
@@ -505,6 +520,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
         renderLanding(isAdmin ? draft : published, {
           preview: isAdmin,
           loggedIn: getUserSession(db, request) !== null,
+          user: getUserSession(db, request)?.user ?? null,
         }),
       );
     })
@@ -627,6 +643,13 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
               pointsUsed,
             });
             recordPointsRedeem(db, session.user.id, enrollment.id, pointsUsed, program.name);
+            notifyAdmin(db, {
+              kind: "program-ditambah",
+              title: "Peserta menambah program",
+              body: `${session.user.nama} mendaftar ${program.name}.`,
+              href: "/admin/peserta",
+              dedupKey: `program-ditambah:${enrollment.id}`,
+            });
           });
           addProgram();
         } catch (err) {
@@ -687,7 +710,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
           referralCode,
           referredBy: referrer?.id ?? null,
         });
-        createEnrollment(db, {
+        const enrollment = createEnrollment(db, {
           userId: user.id,
           programSlug: program.slug,
           programName: program.name,
@@ -695,6 +718,13 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
           couponCode: pricing.couponCode,
           discountAmount: pricing.discount,
           finalPrice: pricing.finalPrice,
+        });
+        notifyAdmin(db, {
+          kind: "pendaftar-baru",
+          title: "Pendaftar baru",
+          body: `${nama} mendaftar ${program.name}.`,
+          href: "/admin/peserta",
+          dedupKey: `pendaftar-baru:${enrollment.id}`,
         });
         return user;
       });
@@ -843,6 +873,187 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
         session.tokenHash,
       );
       return redirect("/dashboard?pesan=password-diganti");
+    })
+    .get("/profil", ({ request, query }) => {
+      const session = getUserSession(db, request);
+      if (!session) return redirect("/masuk");
+      const { published } = getContent(db);
+      const message =
+        query.pesan === "nama"
+          ? "Nama berhasil disimpan."
+          : query.pesan === "foto"
+            ? "Foto profil berhasil disimpan."
+            : query.pesan === "foto-hapus"
+              ? "Foto profil dihapus. Avatar kembali memakai inisial nama."
+              : undefined;
+      return htmlResponse(
+        renderProfil(published, {
+          user: session.user,
+          csrf: session.csrf,
+          message,
+          error: typeof query.gagal === "string" ? query.gagal.slice(0, 300) : undefined,
+        }),
+      );
+    })
+    .post("/profil/nama", ({ request, body }) => {
+      const session = getUserSession(db, request);
+      if (!session) return redirect("/masuk");
+      const form = (body ?? {}) as FormBody;
+      if (!originOk(request) || str(form, "csrf") !== session.csrf) {
+        return htmlResponse("Permintaan ditolak.", 403);
+      }
+      const nama = (str(form, "nama") ?? "").trim().slice(0, 80);
+      if (nama.length < 3) {
+        return redirect(`/profil?gagal=${encodeURIComponent("Nama lengkap minimal 3 karakter.")}`);
+      }
+      db.query("UPDATE users SET nama = ? WHERE id = ?").run(nama, session.user.id);
+      return redirect("/profil?pesan=nama");
+    })
+    .post("/profil/foto", async ({ request, body }) => {
+      const session = getUserSession(db, request);
+      if (!session) return redirect("/masuk");
+      const form = (body ?? {}) as Record<string, unknown>;
+      const fail = (msg: string) => redirect(`/profil?gagal=${encodeURIComponent(msg)}`);
+      if (!originOk(request) || form.csrf !== session.csrf) {
+        return htmlResponse("Permintaan ditolak.", 403);
+      }
+      const file = form.foto;
+      if (!(file instanceof File)) return fail("Pilih berkas foto dulu.");
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (bytes.length === 0) return fail("Berkas foto kosong.");
+      if (bytes.length > 2 * 1024 * 1024) return fail("Foto profil maksimal 2 MB. Perkecil ukuran berkas lalu unggah lagi.");
+      const ext =
+        bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+          ? "jpg"
+          : bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+            ? "png"
+            : bytes.length > 12 &&
+                String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
+                String.fromCharCode(...bytes.slice(8, 12)) === "WEBP"
+              ? "webp"
+              : null;
+      if (!ext) return fail("Format foto harus JPG, PNG, atau WebP yang asli.");
+      const fotoDir = join(uploadDir, "foto-profil");
+      mkdirSync(fotoDir, { recursive: true });
+      const storedName = `${randomBytes(16).toString("hex")}.${ext}`;
+      await Bun.write(join(fotoDir, storedName), bytes);
+      const oldName = session.user.photo_name;
+      db.query("UPDATE users SET photo_name = ?, photo_updated_at = ? WHERE id = ?").run(
+        storedName,
+        new Date().toISOString(),
+        session.user.id,
+      );
+      if (oldName) await Bun.file(join(fotoDir, basename(oldName))).delete().catch(() => {});
+      return redirect("/profil?pesan=foto");
+    })
+    .post("/profil/foto/hapus", async ({ request, body }) => {
+      const session = getUserSession(db, request);
+      if (!session) return redirect("/masuk");
+      const form = (body ?? {}) as FormBody;
+      if (!originOk(request) || str(form, "csrf") !== session.csrf) {
+        return htmlResponse("Permintaan ditolak.", 403);
+      }
+      const oldName = session.user.photo_name;
+      db.query("UPDATE users SET photo_name = NULL, photo_updated_at = ? WHERE id = ?").run(
+        new Date().toISOString(),
+        session.user.id,
+      );
+      if (oldName) {
+        await Bun.file(join(uploadDir, "foto-profil", basename(oldName))).delete().catch(() => {});
+      }
+      return redirect("/profil?pesan=foto-hapus");
+    })
+    .get("/foto-profil/:id", async ({ request, params }) => {
+      const userId = Number.parseInt(params.id, 10);
+      const owner = Number.isFinite(userId) ? getUserById(db, userId) : null;
+      if (!owner?.photo_name) return htmlResponse(renderNotFound(), 404);
+      const isAdmin = getSession(db, request) !== null;
+      const userSession = getUserSession(db, request);
+      if (!isAdmin && userSession?.user.id !== owner.id) {
+        return htmlResponse("Foto profil hanya bisa dilihat pemiliknya atau admin.", 403);
+      }
+      const file = Bun.file(join(uploadDir, "foto-profil", basename(owner.photo_name)));
+      if (!(await file.exists())) return htmlResponse(renderNotFound(), 404);
+      const ext = owner.photo_name.split(".").pop()?.toLowerCase();
+      return new Response(file, {
+        headers: {
+          "content-type": ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg",
+          "content-security-policy": "sandbox",
+          "x-content-type-options": "nosniff",
+          "cache-control": "private, max-age=3600",
+        },
+      });
+    })
+    .get("/api/notifikasi", ({ request }) => {
+      const admin = getSession(db, request);
+      const userSession = admin ? null : getUserSession(db, request);
+      const recipient: Recipient | null = admin
+        ? { kind: "admin" }
+        : userSession
+          ? { kind: "user", userId: userSession.user.id }
+          : null;
+      if (!recipient) {
+        return new Response(JSON.stringify({ error: "unauthorized" }), {
+          status: 401,
+          headers: { "content-type": "application/json", ...SECURITY_HEADERS },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          csrf: admin?.csrf ?? userSession!.csrf,
+          unread: unreadCount(db, recipient),
+          items: listNotifications(db, recipient).map((n) => ({
+            id: n.id,
+            title: n.title,
+            body: n.body,
+            href: n.href,
+            read: n.read_at !== null,
+            createdAt: n.created_at,
+          })),
+        }),
+        { headers: { "content-type": "application/json", "cache-control": "private, no-store", ...SECURITY_HEADERS } },
+      );
+    })
+    .post("/api/notifikasi/baca-semua", ({ request, body }) => {
+      const admin = getSession(db, request);
+      const userSession = admin ? null : getUserSession(db, request);
+      const recipient: Recipient | null = admin
+        ? { kind: "admin" }
+        : userSession
+          ? { kind: "user", userId: userSession.user.id }
+          : null;
+      const form = (body ?? {}) as FormBody;
+      if (!recipient || !originOk(request) || str(form, "csrf") !== (admin?.csrf ?? userSession!.csrf)) {
+        return new Response(JSON.stringify({ error: "forbidden" }), {
+          status: 403,
+          headers: { "content-type": "application/json", ...SECURITY_HEADERS },
+        });
+      }
+      markAllNotificationsRead(db, recipient);
+      return new Response(JSON.stringify({ ok: true, unread: 0 }), {
+        headers: { "content-type": "application/json", ...SECURITY_HEADERS },
+      });
+    })
+    .post("/api/notifikasi/:id/baca", ({ request, body, params }) => {
+      const admin = getSession(db, request);
+      const userSession = admin ? null : getUserSession(db, request);
+      const recipient: Recipient | null = admin
+        ? { kind: "admin" }
+        : userSession
+          ? { kind: "user", userId: userSession.user.id }
+          : null;
+      const form = (body ?? {}) as FormBody;
+      if (!recipient || !originOk(request) || str(form, "csrf") !== (admin?.csrf ?? userSession!.csrf)) {
+        return new Response(JSON.stringify({ error: "forbidden" }), {
+          status: 403,
+          headers: { "content-type": "application/json", ...SECURITY_HEADERS },
+        });
+      }
+      const id = Number.parseInt(params.id, 10);
+      if (Number.isFinite(id)) markNotificationRead(db, recipient, id);
+      return new Response(JSON.stringify({ ok: true, unread: unreadCount(db, recipient) }), {
+        headers: { "content-type": "application/json", ...SECURITY_HEADERS },
+      });
     })
     .get("/admin/login", ({ request }) => {
       if (adminPassword && getSession(db, request)) return redirect("/admin");
@@ -1043,12 +1254,31 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const enrollmentId = Number.parseInt(str(form, "enrollment_id") ?? "", 10);
       const paid = str(form, "paid") === "1";
       if (Number.isFinite(enrollmentId)) {
+        const before = getEnrollmentById(db, enrollmentId);
         const { published } = getContent(db);
         const tx = db.transaction(() => {
           setEnrollmentPaid(db, enrollmentId, paid);
           syncReferralReward(db, enrollmentId, published.referral);
         });
         tx();
+        const after = getEnrollmentById(db, enrollmentId);
+        if (before && after && paid && before.payment_status !== "paid") {
+          notifyUser(db, after.user_id, {
+            kind: "lunas",
+            title: "Pembayaran lunas",
+            body: `Program ${after.program_name} sudah lunas. Tautan kelas live dan LMS terbuka di dashboard Anda.`,
+            href: "/dashboard",
+            dedupKey: `lunas:${after.id}:${after.paid_at ?? ""}`,
+          });
+        } else if (before && after && !paid && before.payment_status === "paid") {
+          notifyUser(db, after.user_id, {
+            kind: "belum-lunas",
+            title: "Pembayaran ditandai belum lunas",
+            body: `Program ${after.program_name} ditandai belum lunas oleh admin. Hubungi admin bila ini keliru.`,
+            href: "/dashboard",
+            dedupKey: `belum-lunas:${after.id}:${before.paid_at ?? ""}`,
+          });
+        }
       }
       return redirect(`/admin/peserta?pesan=${paid ? "lunas" : "belum-lunas"}`);
     })
@@ -1072,8 +1302,20 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const userId = Number.parseInt(str(form, "user_id") ?? "", 10);
       const boleh = str(form, "lms_access") === "1" ? 1 : 0;
       if (Number.isFinite(userId)) {
+        const target = getUserById(db, userId);
         db.query("UPDATE users SET lms_access=? WHERE id=?").run(boleh, userId);
         if (!boleh) db.query("DELETE FROM oauth_tokens WHERE user_id=?").run(userId);
+        if (target && target.lms_access !== boleh) {
+          notifyUser(db, userId, {
+            kind: boleh ? "akses-lms-dibuka" : "akses-lms-ditutup",
+            title: boleh ? "Akses LMS dibuka" : "Akses LMS ditutup",
+            body: boleh
+              ? "Admin membuka akses LMS Anda. Silakan masuk LMS dengan akun Gezy Academy yang sama."
+              : "Admin menutup akses LMS Anda. Akun Gezy Academy tetap bisa dipakai; hubungi admin untuk keterangan.",
+            href: "/dashboard",
+            dedupKey: `akses-lms:${userId}:${boleh}:${Date.now()}`,
+          });
+        }
       }
       return redirect(`/admin/peserta?pesan=${boleh ? "lms-boleh" : "lms-dilarang"}`);
     })
@@ -1147,8 +1389,9 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const storedName = `${randomBytes(16).toString("hex")}.${validated.ext}`;
       const target = join(uploadDir, storedName);
       await Bun.write(target, validated.bytes);
+      let proofId = 0;
       try {
-        db.query(
+        const inserted = db.query(
           `INSERT INTO payment_proofs
              (enrollment_id, stored_name, original_name, mime, size, status, uploaded_at)
            VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
@@ -1160,10 +1403,18 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
           validated.bytes.length,
           new Date().toISOString(),
         );
+        proofId = Number(inserted.lastInsertRowid);
       } catch {
         await Bun.file(target).delete().catch(() => {});
         return fail("Bukti gagal disimpan. Silakan coba lagi.");
       }
+      notifyAdmin(db, {
+        kind: "bukti-masuk",
+        title: "Bukti pembayaran masuk",
+        body: `${session.user.nama} mengunggah bukti pembayaran ${enrollment.program_name}.`,
+        href: "/admin/peserta",
+        dedupKey: `bukti-masuk:${proofId}`,
+      });
       return redirect("/dashboard?pesan=bukti-terkirim");
     })
     .get("/bukti/:id", async ({ request, params }) => {
@@ -1225,6 +1476,13 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
            VALUES (?, ?, ?, 'dipilih', ?, ?)`,
         ).run(enrollment.id, bonus.id, bonus.name, now, now);
       }
+      notifyAdmin(db, {
+        kind: "klaim-bonus",
+        title: "Klaim bonus aplikasi",
+        body: `${session.user.nama} memilih bonus ${bonus.name} (${enrollment.program_name}).`,
+        href: "/admin/klaim-bonus",
+        dedupKey: `klaim-bonus:${enrollment.id}:${bonus.id}`,
+      });
       return redirect("/dashboard?pesan=klaim-bonus");
     })
     .get("/sertifikat/:code", ({ params }) => {
@@ -1286,8 +1544,8 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const msg = query.pesan === "restore-ok" ? "Restore selesai. Database kini berisi data dari berkas backup; salinan pra-restore tersimpan di samping database."
         : undefined;
       const err = typeof query.gagal === "string" ? query.gagal : undefined;
-      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/styles.css?v=0.8.1"></head>
-<body class="admin-body"><header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Backup & Restore</span><form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${session.csrf}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
+      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.9.0"></head>
+<body class="admin-body">${animatedBackground()}<header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Backup & Restore</span>${bellButton()}${themeToggleButton()}<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${session.csrf}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
 <main class="admin-main">${msg ? `<p class="form-success" role="status">${msg}</p>` : ""}${err ? `<p class="form-error" role="alert">${err}</p>` : ""}
 ${adminNav(session.csrf, "backup")}
 <section class="admin-section"><h2>Backup</h2><p>Unduh salinan lengkap database (peserta, enrollment, pembayaran, sertifikat, kupon, referral, isi penawaran).</p>
@@ -1298,7 +1556,7 @@ ${adminNav(session.csrf, "backup")}
 <label class="form-field"><span>Berkas backup (.db)</span><input type="file" name="backup" accept=".db,.sqlite" required></label>
 <label class="check-field"><input type="checkbox" name="konfirmasi" value="1" required> Saya paham isi database saat ini akan diganti isi berkas backup ini.</label>
 <button class="btn btn-primary" type="submit">Restore Database</button></form></section>
-</main></body></html>`);
+</main><script src="/app.js?v=0.9.0" defer></script></body></html>`);
     })
     .get("/admin/backup/unduh", ({ request }) => {
       if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
@@ -1449,12 +1707,27 @@ ${adminNav(session.csrf, "backup")}
       const status = statusRaw === "diproses" || statusRaw === "selesai" ? statusRaw : "dipilih";
       const note = (str(form, "note") ?? "").trim().slice(0, 300);
       if (Number.isFinite(id)) {
+        const claim = db.query("SELECT * FROM bonus_claims WHERE id = ?").get(id) as
+          | { enrollment_id: number; bonus_name: string; status: string }
+          | null;
         db.query("UPDATE bonus_claims SET status = ?, admin_note = ?, updated_at = ? WHERE id = ?").run(
           status,
           note,
           new Date().toISOString(),
           id,
         );
+        if (claim && claim.status !== status && status !== "dipilih") {
+          const enrollment = getEnrollmentById(db, claim.enrollment_id);
+          if (enrollment) {
+            notifyUser(db, enrollment.user_id, {
+              kind: "klaim-status",
+              title: status === "selesai" ? "Bonus aplikasi selesai" : "Bonus aplikasi diproses",
+              body: `Klaim bonus ${claim.bonus_name} ${status === "selesai" ? "sudah selesai diserahkan" : "sedang diproses admin"}.${note ? ` Catatan admin: ${note}` : ""}`,
+              href: "/dashboard",
+              dedupKey: `klaim-status:${id}:${status}`,
+            });
+          }
+        }
       }
       return redirect("/admin/klaim-bonus?pesan=klaim-diperbarui");
     })
@@ -1481,12 +1754,32 @@ ${adminNav(session.csrf, "backup")}
           syncReferralReward(db, proof.enrollment_id, published.referral);
         });
         tx();
+        const after = getEnrollmentById(db, proof.enrollment_id);
+        if (after) {
+          notifyUser(db, after.user_id, {
+            kind: "lunas",
+            title: "Pembayaran lunas",
+            body: `Bukti pembayaran ${after.program_name} disetujui dan program Anda lunas. Tautan kelas live dan LMS terbuka di dashboard Anda.`,
+            href: "/dashboard",
+            dedupKey: `lunas:${after.id}:${after.paid_at ?? ""}`,
+          });
+        }
         return redirect("/admin/peserta?pesan=bukti-disetujui");
       }
       if (!note) return redirect("/admin/peserta?gagal=catatan-bukti");
       db.query(
         "UPDATE payment_proofs SET status = 'rejected', admin_note = ?, reviewed_at = ? WHERE id = ?",
       ).run(note, now, proof.id);
+      const rejectedEnrollment = getEnrollmentById(db, proof.enrollment_id);
+      if (rejectedEnrollment) {
+        notifyUser(db, rejectedEnrollment.user_id, {
+          kind: "bukti-ditolak",
+          title: "Bukti pembayaran belum diterima",
+          body: `Bukti pembayaran ${rejectedEnrollment.program_name} belum diterima admin. Catatan: ${note} Silakan unggah bukti yang benar.`,
+          href: "/dashboard",
+          dedupKey: `bukti-ditolak:${proof.id}`,
+        });
+      }
       return redirect("/admin/peserta?pesan=bukti-ditolak");
     })
     .post("/admin/peserta/ingatkan", ({ request, body }) => {
@@ -1520,7 +1813,19 @@ ${adminNav(session.csrf, "backup")}
       const enrollment = Number.isFinite(enrollmentId) ? getEnrollmentById(db, enrollmentId) : null;
       if (!enrollment) return redirect("/admin/peserta");
       if (str(form, "action") === "revoke") {
+        const active = db
+          .query("SELECT id FROM certificates WHERE enrollment_id = ? AND revoked_at IS NULL")
+          .get(enrollment.id) as { id: number } | null;
         revokeCertificate(db, enrollment.id);
+        if (active) {
+          notifyUser(db, enrollment.user_id, {
+            kind: "sertifikat-dicabut",
+            title: "Sertifikat dicabut",
+            body: `Sertifikat ${enrollment.program_name} dicabut oleh admin. Hubungi admin untuk keterangan.`,
+            href: "/dashboard",
+            dedupKey: `sertifikat-dicabut:${active.id}`,
+          });
+        }
         return redirect("/admin/peserta?pesan=sertifikat-dicabut");
       }
       if (enrollment.payment_status !== "paid") {
@@ -1528,7 +1833,14 @@ ${adminNav(session.csrf, "backup")}
       }
       const user = getUserById(db, enrollment.user_id);
       if (!user) return redirect("/admin/peserta");
-      issueCertificate(db, enrollment, user.nama);
+      const cert = issueCertificate(db, enrollment, user.nama);
+      notifyUser(db, enrollment.user_id, {
+        kind: "sertifikat-terbit",
+        title: "Sertifikat terbit",
+        body: `Sertifikat ${enrollment.program_name} nomor ${cert.number} sudah terbit. Klik untuk melihat dan mencetaknya.`,
+        href: `/sertifikat/${cert.verify_code}`,
+        dedupKey: `sertifikat-terbit:${cert.id}`,
+      });
       return redirect("/admin/peserta?pesan=sertifikat-terbit");
     })
     .post("/admin/peserta/hapus-enrollment", ({ request, body }) => {

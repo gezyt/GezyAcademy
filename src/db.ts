@@ -70,7 +70,19 @@ export function openDb(path: string): Database {
     CREATE TABLE IF NOT EXISTS oauth_tokens (
       access_hash TEXT PRIMARY KEY, refresh_hash TEXT NOT NULL UNIQUE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      recipient_kind TEXT NOT NULL CHECK (recipient_kind IN ('admin', 'user')),
+      recipient_user_id INTEGER REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL DEFAULT '',
+      href TEXT NOT NULL DEFAULT '/', dedup_key TEXT NOT NULL UNIQUE,
+      read_at TEXT, created_at TEXT NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_notifications_recipient
+      ON notifications (recipient_kind, recipient_user_id, id);
   `);
+  // Profil peserta (0.9.0): foto profil tersimpan lokal di uploads.
+  addColumnIfMissing(db, "users", "photo_name", "TEXT");
+  addColumnIfMissing(db, "users", "photo_updated_at", "TEXT");
   seedIfEmpty(db);
   return db;
 }

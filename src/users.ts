@@ -10,6 +10,8 @@ export interface User {
   created_at: string;
   referral_code: string | null;
   referred_by: number | null;
+  photo_name: string | null;
+  photo_updated_at: string | null;
 }
 
 export interface Enrollment {
@@ -40,6 +42,8 @@ export interface ParticipantRow extends Enrollment {
   referral_code: string | null;
   referred_by: number | null;
   referrer_code: string | null;
+  user_photo_name: string | null;
+  user_photo_updated_at: string | null;
 }
 
 /**
@@ -187,6 +191,7 @@ export function listParticipants(db: Database, filter: ParticipantFilter = {}): 
     .query(
       `SELECT e.*, u.nama AS user_nama, u.wa_normalized, u.status AS user_status, u.lms_access AS user_lms_access,
               u.created_at AS user_created_at, u.referral_code, u.referred_by,
+              u.photo_name AS user_photo_name, u.photo_updated_at AS user_photo_updated_at,
               ru.referral_code AS referrer_code
        FROM enrollments e JOIN users u ON u.id = e.user_id
        LEFT JOIN users ru ON ru.id = u.referred_by

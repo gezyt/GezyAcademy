@@ -19,8 +19,8 @@ describe("background animasi partikel + gelombang", () => {
       expect(html).toContain('<div class="bg-anim" aria-hidden="true">');
       expect(html).toContain('<canvas id="bg-particles"></canvas>');
       expect(html.split('class="bg-wave ').length - 1).toBe(3);
-      expect(html).toContain("/styles.css?v=0.8.1");
-      expect(html).toContain("/app.js?v=0.8.1");
+      expect(html).toContain("/styles.css?v=0.9.0");
+      expect(html).toContain("/app.js?v=0.9.0");
       expect(html).not.toContain('id="particles"');
     }
   });

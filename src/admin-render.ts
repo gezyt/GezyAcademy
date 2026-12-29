@@ -1,7 +1,7 @@
 import { formatRupiah, LIMITS, sortedFaqs, sortedPrograms, type SiteContent } from "./content";
 import { displayWa, enrollmentFinalPrice, formatTanggal, type ParticipantRow } from "./users";
 import type { BonusClaim, Certificate, PaymentProof } from "./fase3";
-import { animatedBackground, esc, passwordInput } from "./render";
+import { animatedBackground, avatarHtml, bellButton, esc, passwordInput, themeInitScript, themeToggleButton } from "./render";
 
 export function adminLayout(title: string, body: string): string {
   return `<!doctype html>
@@ -11,12 +11,13 @@ export function adminLayout(title: string, body: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} — Admin Gezy Academy</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="/styles.css?v=0.8.1">
+${themeInitScript()}
+<link rel="stylesheet" href="/styles.css?v=0.9.0">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.8.1" defer></script>
+<script src="/app.js?v=0.9.0" defer></script>
 </body>
 </html>`;
 }
@@ -39,7 +40,7 @@ export function adminNav(csrf: string, active: string): string {
 export function renderAdminLogin(opts: { configured: boolean; error?: string }): string {
   const body = `<main class="login-main">
   <article class="glass login-card">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></div>
+    <div class="login-card-top"><div class="brand"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></div>${themeToggleButton()}</div>
     <h1>Panel Admin</h1>
     ${
       opts.configured
@@ -146,6 +147,8 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
   const body = `<header class="site-header admin-header">
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a>
     <span class="admin-title">Panel Admin — Isi Penawaran</span>
+    ${bellButton()}
+    ${themeToggleButton()}
     <form method="post" action="/admin/logout">
       <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
       <button class="btn btn-ghost btn-small" type="submit">Keluar</button>
@@ -280,7 +283,7 @@ export function renderAdminPeserta(
       const paid = row.payment_status === "paid";
       return `<tr>
         <td data-label="Peserta">
-          <strong>${esc(row.user_nama)}</strong><br>
+          <span class="participant-name">${avatarHtml({ id: row.user_id, nama: row.user_nama, photo_name: row.user_photo_name, photo_updated_at: row.user_photo_updated_at }, "participant-avatar")}<strong>${esc(row.user_nama)}</strong></span><br>
           <span class="table-muted">${esc(displayWa(row.wa_normalized))}</span>
           ${row.user_status === "disabled" ? `<br><span class="status-badge is-disabled">Akun nonaktif</span>` : ""}${row.user_lms_access !== 1 ? `<br><span class="status-badge is-disabled">Tidak bisa masuk LMS</span>` : ""}
         </td>
@@ -417,6 +420,8 @@ export function renderAdminPeserta(
   const body = `<header class="site-header admin-header">
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a>
     <span class="admin-title">Panel Admin — Peserta</span>
+    ${bellButton()}
+    ${themeToggleButton()}
     <form method="post" action="/admin/logout">
       <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
       <button class="btn btn-ghost btn-small" type="submit">Keluar</button>
@@ -469,7 +474,7 @@ export function renderAdminPenghubungLms(opts: {
   const status = opts.enabled
     ? `Aktif — sumber pengaturan: ${opts.source === "database" ? "database (diatur dari halaman ini)" : "variabel lingkungan (.env)"}`
     : "Belum aktif — peserta belum bisa masuk LMS dengan akun Academy.";
-  const body = `<header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Penghubung LMS</span><form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${esc(opts.csrf)}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
+  const body = `<header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Penghubung LMS</span>${bellButton()}${themeToggleButton()}<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${esc(opts.csrf)}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
   <main class="admin-main">
     ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
     ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}

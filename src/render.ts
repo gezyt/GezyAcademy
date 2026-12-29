@@ -47,6 +47,19 @@ ${wave("bg-wave-3", 245, 50)}
 </div>`;
 }
 
+// Tema gelap/terang pola keluarga Gezy (0.9.0, kata Pak Gun 29 Des 2026):
+// bawaan gelap seperti identitas Academy; pilihan pengguna tersimpan di
+// localStorage dan diterapkan script kecil di head sebelum CSS dirender
+// supaya tidak berkedip.
+export function themeInitScript(): string {
+  // Berkas terpisah, bukan inline: CSP script-src 'self' memblokir inline.
+  return `<script src="/theme-init.js?v=0.9.0"></script>`;
+}
+
+export function themeToggleButton(): string {
+  return `<button type="button" class="theme-toggle" data-theme-toggle aria-label="Ganti ke tema terang" aria-pressed="false" title="Ganti tema gelap/terang"><span class="theme-sun" aria-hidden="true">☀️</span><span class="theme-moon" aria-hidden="true">🌙</span></button>`;
+}
+
 export function layout(title: string, body: string, opts: { preview?: boolean } = {}): string {
   return `<!doctype html>
 <html lang="id">
@@ -56,18 +69,56 @@ export function layout(title: string, body: string, opts: { preview?: boolean } 
 <title>${esc(title)}</title>
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="/styles.css?v=0.8.1">
+${themeInitScript()}
+<link rel="stylesheet" href="/styles.css?v=0.9.0">
 </head>
 <body>
 ${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js?v=0.8.1" defer></script>
+<script src="/app.js?v=0.9.0" defer></script>
 </body>
 </html>`;
 }
 
-export function header(content: SiteContent, opts: { loggedIn?: boolean } = {}): string {
+// Lonceng notifikasi pola keluarga Gezy (0.9.0): ikon + angka belum
+// dibaca + panel daftar, diisi app.js dari /api/notifikasi. Mulai
+// tersembunyi; hanya tampil bila sesi admin/peserta dikenali server.
+export function bellButton(): string {
+  return `<span class="bell-wrap" data-bell hidden>
+    <button type="button" class="bell-btn" data-bell-btn aria-label="Notifikasi" aria-haspopup="true" aria-expanded="false" title="Notifikasi">🔔<span class="bell-badge" data-bell-badge hidden></span></button>
+    <span class="bell-panel" data-bell-panel hidden role="menu" aria-label="Daftar notifikasi">
+      <span class="bell-panel-head"><strong>Notifikasi</strong><button type="button" class="bell-read-all" data-bell-read-all>Tandai semua dibaca</button></span>
+      <span class="bell-list" data-bell-list></span>
+    </span>
+  </span>`;
+}
+
+export interface HeaderUser {
+  id: number;
+  nama: string;
+  photo_name: string | null;
+  photo_updated_at: string | null;
+}
+
+export function initialsOf(nama: string): string {
+  const parts = nama.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "?";
+  return (parts[0]![0]! + (parts.length > 1 ? parts[parts.length - 1]![0]! : "")).toUpperCase();
+}
+
+export function avatarHtml(user: HeaderUser, cls = "header-avatar"): string {
+  if (user.photo_name) {
+    const v = encodeURIComponent(user.photo_updated_at ?? "");
+    return `<span class="${cls}"><img src="/foto-profil/${user.id}?v=${v}" alt="Foto profil ${esc(user.nama)}"></span>`;
+  }
+  return `<span class="${cls} is-initials" aria-hidden="true">${esc(initialsOf(user.nama))}</span>`;
+}
+
+export function header(
+  content: SiteContent,
+  opts: { loggedIn?: boolean; user?: HeaderUser | null } = {},
+): string {
   return `<header class="site-header">
   <a class="brand" href="/">
     <span class="brand-mark" aria-hidden="true">G</span>
@@ -78,10 +129,35 @@ export function header(content: SiteContent, opts: { loggedIn?: boolean } = {}):
     <a href="/#bonus">Bonus Aplikasi</a>
     <a href="/#cara-belajar">Cara Belajar</a>
     <a href="/#faq">FAQ</a>
-    ${opts.loggedIn ? `<a href="/dashboard">Dashboard Saya</a><a href="/ajak-teman">Ajak Teman</a>` : `<a href="/masuk">Masuk</a>`}
+    ${opts.loggedIn ? `<a href="/dashboard">Dashboard Saya</a><a href="/ajak-teman">Ajak Teman</a><a href="/profil">Profil</a>` : `<a href="/masuk">Masuk</a>`}
   </nav>
+  ${bellButton()}
+  ${themeToggleButton()}
+  ${opts.user ? `<a class="header-avatar-link" href="/profil" title="Profil saya" aria-label="Profil saya">${avatarHtml(opts.user)}</a>` : ""}
   <a class="btn btn-primary btn-small header-cta" href="/#level">${esc(content.hero.ctaText)}</a>
 </header>`;
+}
+
+// Shell peserta pola keluarga Gezy (0.9.0): sidebar kiri fixed di
+// laptop, bar ikon bawah di HP; footer dua baris fixed di tengah.
+// Halaman publik/landing tidak memakai shell ini.
+export function participantSidebar(active: string, csrf: string): string {
+  const item = (href: string, icon: string, label: string, key: string) =>
+    `<a class="admin-side-item ${active === key ? "is-active" : ""}" href="${href}"><span class="admin-side-icon" aria-hidden="true">${icon}</span><span>${label}</span></a>`;
+  return `<aside class="user-sidebar" aria-label="Navigasi peserta"><nav>
+    ${item("/dashboard", "📚", "Program Saya", "dashboard")}
+    ${item("/profil", "👤", "Profil", "profil")}
+    ${item("/ajak-teman", "🤝", "Ajak Teman", "ajak-teman")}
+    <button type="button" class="admin-side-item user-side-bell" data-bell-open><span class="admin-side-icon" aria-hidden="true">🔔</span><span>Notifikasi</span><span class="bell-badge user-side-badge" data-bell-badge hidden></span></button>
+    <form method="post" action="/keluar" class="user-side-logout">
+      <input type="hidden" name="csrf" value="${esc(csrf)}">
+      <button type="submit" class="admin-side-item user-side-bell"><span class="admin-side-icon" aria-hidden="true">🚪</span><span>Keluar</span></button>
+    </form>
+  </nav></aside>`;
+}
+
+export function participantFooter(): string {
+  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.0</p></footer>`;
 }
 
 export function footer(content: SiteContent): string {
@@ -101,7 +177,7 @@ export function footer(content: SiteContent): string {
       <a href="/admin">Panel Admin</a>
     </nav>
   </div>
-  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.8.1</p></div>
+  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.0</p></div>
 </footer>`;
 }
 
@@ -155,7 +231,10 @@ const PROOF_APPS = [
   { name: "GezyBrand", desc: "Situs profil dan katalog produk dengan panel admin sendiri." },
 ];
 
-export function renderLanding(content: SiteContent, opts: { preview?: boolean; loggedIn?: boolean } = {}): string {
+export function renderLanding(
+  content: SiteContent,
+  opts: { preview?: boolean; loggedIn?: boolean; user?: HeaderUser | null } = {},
+): string {
   const programs = sortedPrograms(content);
   const mainPrograms = programs.filter((p) => p.kind !== "mentoring");
   const mentoring = programs.find((p) => p.kind === "mentoring");
@@ -167,7 +246,7 @@ export function renderLanding(content: SiteContent, opts: { preview?: boolean; l
   const wa = waLink(content.settings.adminWhatsapp, "Halo admin Gezy Academy, saya ingin bertanya tentang pelatihan.");
 
   const body = `
-${header(content, { loggedIn: opts.loggedIn })}
+${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
 <main>
   ${content.settings.announcement ? `<div class="announcement">${esc(content.settings.announcement)}</div>` : ""}
   <section class="hero">

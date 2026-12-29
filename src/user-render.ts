@@ -1,5 +1,5 @@
 import { formatRupiah, sortedPrograms, type Program, type SiteContent } from "./content";
-import { esc, footer, header, layout, passwordInput, priceHtml, waLink } from "./render";
+import { avatarHtml, esc, footer, header, layout, participantFooter, participantSidebar, passwordInput, priceHtml, waLink } from "./render";
 import { displayWa, enrollmentFinalPrice, formatTanggal, type Enrollment, type User } from "./users";
 import type { BonusClaim, Certificate, PaymentProof } from "./fase3";
 import { visibleBonus } from "./content";
@@ -136,7 +136,7 @@ export function renderDaftarForm(
       </article>`;
 
   const body = `
-${header(content, { loggedIn })}
+${header(content, { loggedIn, user: opts.user ?? null })}
 <main class="daftar-main">
   <div class="daftar-inner">
     ${selectedProgramCard(selected)}
@@ -350,8 +350,9 @@ export function renderDashboard(
 ): string {
   const { user, enrollments } = opts;
   const body = `
-${header(content, { loggedIn: true })}
-<main class="dashboard-main">
+${header(content, { loggedIn: true, user })}
+${participantSidebar("dashboard", opts.csrf)}
+<main class="dashboard-main user-main">
   <div class="dashboard-inner">
     <section class="dashboard-head">
       <div>
@@ -419,6 +420,70 @@ ${header(content, { loggedIn: true })}
     </section>
   </div>
 </main>
-${footer(content)}`;
+${participantFooter()}`;
   return layout("Dashboard Saya — Gezy Academy", body);
+}
+
+// Profil peserta (0.9.0): ubah nama + unggah/ganti/hapus foto profil.
+// Foto dipotong persegi di browser (app.js) sebelum terkirim; server
+// memvalidasi isi berkas dan batas ukuran yang dinyatakan di form.
+export function renderProfil(
+  content: SiteContent,
+  opts: { user: User; csrf: string; message?: string; error?: string },
+): string {
+  const { user } = opts;
+  const body = `
+${header(content, { loggedIn: true, user })}
+${participantSidebar("profil", opts.csrf)}
+<main class="dashboard-main user-main">
+  <div class="dashboard-inner narrow-form">
+    <section class="dashboard-head">
+      <div>
+        <p class="hero-badge">Profil Peserta</p>
+        <h1>Profil Saya</h1>
+        <p class="program-meta">Username WhatsApp: ${esc(displayWa(user.wa_normalized))} (tidak bisa diubah di sini)</p>
+      </div>
+      <a class="btn btn-ghost" href="/dashboard">← Dashboard</a>
+    </section>
+    ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
+    ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
+    <section class="glass daftar-card">
+      <h2>Foto Profil</h2>
+      <div class="profile-photo-row">
+        ${avatarHtml(user, "profile-avatar")}
+        <div>
+          <form method="post" action="/profil/foto" enctype="multipart/form-data" class="admin-form">
+            <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
+            <label class="form-field"><span>${user.photo_name ? "Ganti foto" : "Unggah foto"} (JPG/PNG/WebP, maks 2 MB)</span>
+              <input type="file" name="foto" accept="image/jpeg,image/png,image/webp" required data-photo-input>
+              <small>Foto dipotong persegi otomatis dari tengah dan diperkecil sebelum terkirim.</small>
+            </label>
+            <button class="btn btn-primary" type="submit">${user.photo_name ? "Simpan Foto Baru" : "Simpan Foto"}</button>
+          </form>
+          ${
+            user.photo_name
+              ? `<form method="post" action="/profil/foto/hapus" class="profile-delete-form">
+                   <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
+                   <button class="btn btn-ghost btn-small" type="submit">Hapus Foto</button>
+                 </form>`
+              : ""
+          }
+        </div>
+      </div>
+    </section>
+    <section class="glass daftar-card">
+      <h2>Nama</h2>
+      <form method="post" action="/profil/nama" class="admin-form">
+        <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
+        <label class="form-field"><span>Nama lengkap</span>
+          <input type="text" name="nama" value="${esc(user.nama)}" maxlength="80" autocomplete="name" required>
+          <small>Nama baru tampil di dashboard dan header. Sertifikat yang sudah terbit tetap memakai nama saat diterbitkan.</small>
+        </label>
+        <button class="btn btn-primary" type="submit">Simpan Nama</button>
+      </form>
+    </section>
+  </div>
+</main>
+${participantFooter()}`;
+  return layout("Profil Saya — Gezy Academy", body);
 }

@@ -1,6 +1,6 @@
 import { formatRupiah, sortedPrograms, type SiteContent } from "./content";
 import { adminLayout, adminNav } from "./admin-render";
-import { esc, layout } from "./render";
+import { bellButton, esc, layout, themeToggleButton } from "./render";
 import { displayWa, enrollmentFinalPrice, formatTanggal, type ParticipantRow } from "./users";
 import type { AdminSummary, Certificate, ClaimRow, Coupon } from "./fase3";
 
@@ -8,6 +8,8 @@ function adminHeader(title: string, csrf: string): string {
   return `<header class="site-header admin-header">
     <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a>
     <span class="admin-title">Panel Admin — ${esc(title)}</span>
+    ${bellButton()}
+    ${themeToggleButton()}
     <form method="post" action="/admin/logout">
       <input type="hidden" name="csrf" value="${esc(csrf)}">
       <button class="btn btn-ghost btn-small" type="submit">Keluar</button>
@@ -252,6 +254,7 @@ export function renderSertifikat(cert: Certificate | null): string {
   const body = `<main class="certificate-main">
     <div class="certificate-actions no-print">
       <a class="btn btn-ghost" href="/">← Gezy Academy</a>
+      ${themeToggleButton()}
       <button class="btn btn-primary" type="button" id="print-certificate">Cetak / Simpan PDF</button>
     </div>
     ${
