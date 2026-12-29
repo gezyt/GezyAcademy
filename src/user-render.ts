@@ -286,7 +286,7 @@ function enrollmentCard(
     paid && program && (program.classLink || program.lmsLink)
       ? `<div class="class-links">
            ${program.classLink ? `<a class="btn btn-primary" href="${esc(program.classLink)}" rel="noopener">Masuk Kelas Live (Meet/Zoom)</a>` : ""}
-           ${program.lmsLink ? `<a class="btn btn-ghost" href="${esc(program.lmsLink)}" rel="noopener">Buka LMS</a>` : ""}
+           ${program.lmsLink ? `<a class="btn btn-lms" href="${esc(program.lmsLink)}" rel="noopener">Buka LMS</a>` : ""}
          </div>`
       : paid
         ? `<p class="program-meta">Tautan kelas live dan LMS akan tampil di sini setelah admin mengisinya.</p>`
