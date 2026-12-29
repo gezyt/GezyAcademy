@@ -64,6 +64,9 @@ export function openDb(path: string): Database {
       code_hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       redirect_uri TEXT NOT NULL, code_challenge TEXT NOT NULL, nonce TEXT NOT NULL DEFAULT '',
       expires_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS lms_client_settings (
+      id INTEGER PRIMARY KEY CHECK (id=1), secret_hash TEXT NOT NULL DEFAULT '',
+      redirect_uri TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS oauth_tokens (
       access_hash TEXT PRIMARY KEY, refresh_hash TEXT NOT NULL UNIQUE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL);

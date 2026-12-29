@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { LIMITS, visibleBonus, type Program, type ProgramStatus, type SiteContent } from "./content";
 import { getContent, publishDraft, saveDraft } from "./db";
-import { adminNav, renderAdmin, renderAdminLogin, renderAdminPeserta } from "./admin-render";
+import { adminNav, renderAdmin, renderAdminLogin, renderAdminPenghubungLms, renderAdminPeserta } from "./admin-render";
 import { renderLanding, renderNotFound } from "./render";
 import { renderDashboard, renderDaftarForm, renderMasuk } from "./user-render";
 import {
@@ -74,7 +74,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.7.0";
+export const VERSION = "0.8.0";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -1231,6 +1231,54 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const cert = getCertificateByCode(db, params.code);
       return htmlResponse(renderSertifikat(cert), cert ? 200 : 404);
     })
+    .get("/admin/penghubung-lms", ({ request, query }) => {
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const cfg = oauth.oauthConfig(db);
+      const row = oauth.getLmsSettings(db);
+      return htmlResponse(renderAdminPenghubungLms({
+        csrf: session.csrf, enabled: cfg.enabled, source: cfg.source,
+        redirectUri: row?.redirect_uri || cfg.redirects[0] || "",
+        updatedAt: row?.updated_at,
+        message: query.pesan === "tersimpan" ? "Alamat callback tersimpan."
+          : query.pesan === "dimatikan" ? "Penghubung LMS dimatikan. Pengaturan database dihapus; bila .env masih berisi secret, penghubung kembali mengikuti .env."
+          : undefined,
+        error: typeof query.gagal === "string" ? query.gagal : undefined,
+      }));
+    })
+    .post("/admin/penghubung-lms", ({ request, body }) => {
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      const session = getSession(db, request);
+      if (!session) return redirect("/admin/login");
+      const form = (body ?? {}) as FormBody;
+      if (!originOk(request) || str(form, "csrf") !== session.csrf) return htmlResponse("Permintaan ditolak.", 403);
+      const fail = (m: string) => redirect(`/admin/penghubung-lms?gagal=${encodeURIComponent(m)}`);
+      const action = str(form, "action") ?? "";
+      if (action === "matikan") {
+        if (str(form, "konfirmasi") !== "1") return fail("Centang konfirmasi dulu sebelum mematikan penghubung.");
+        oauth.disableLmsClient(db);
+        return redirect("/admin/penghubung-lms?pesan=dimatikan");
+      }
+      const redirectUri = (str(form, "redirect_uri") ?? "").trim();
+      let valid = false;
+      try { valid = new URL(redirectUri).protocol === "https:"; } catch { valid = false; }
+      if (!valid) return fail("Alamat callback harus URL https yang sah, mis. https://lms.gezytech.web.id/auth/callback");
+      if (action === "simpan") {
+        oauth.saveLmsRedirect(db, redirectUri);
+        return redirect("/admin/penghubung-lms?pesan=tersimpan");
+      }
+      if (action === "secret") {
+        if (str(form, "konfirmasi") !== "1") return fail("Centang konfirmasi dulu sebelum membuat/mengganti secret.");
+        const secret = oauth.rotateLmsSecret(db, redirectUri);
+        const cfg = oauth.oauthConfig(db);
+        return htmlResponse(renderAdminPenghubungLms({
+          csrf: session.csrf, enabled: cfg.enabled, source: cfg.source,
+          redirectUri, updatedAt: oauth.getLmsSettings(db)?.updated_at, newSecret: secret,
+        }));
+      }
+      return fail("Aksi tidak dikenal.");
+    })
     .get("/admin/backup", ({ request, query }) => {
       if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
       const session = getSession(db, request);
@@ -1238,7 +1286,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const msg = query.pesan === "restore-ok" ? "Restore selesai. Database kini berisi data dari berkas backup; salinan pra-restore tersimpan di samping database."
         : undefined;
       const err = typeof query.gagal === "string" ? query.gagal : undefined;
-      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/styles.css?v=0.7.0"></head>
+      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="stylesheet" href="/styles.css?v=0.8.0"></head>
 <body class="admin-body"><header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Backup & Restore</span><form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${session.csrf}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
 <main class="admin-main">${msg ? `<p class="form-success" role="status">${msg}</p>` : ""}${err ? `<p class="form-error" role="alert">${err}</p>` : ""}
 ${adminNav(session.csrf, "backup")}

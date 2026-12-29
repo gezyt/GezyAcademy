@@ -1,7 +1,10 @@
 // Penyedia login+data untuk GezyLMS pelatihan (28 Des 2026, kata Pak Gun).
 // Academy jadi induk akun peserta; LMS masuk dengan akun yang sama,
 // tanpa GezyID/GezyLogin. Satu klien: LMS pelatihan.
-// Env: LMS_CLIENT_SECRET + LMS_REDIRECT_URI (pisah koma). Kosong = mati.
+// Pengaturan dari /admin (0.8.0, kata Pak Gun 29 Des 2026): secret di-hash
+// sha256 di tabel lms_client_settings, tampil sekali saat dibuat/diganti.
+// Bila DB kosong, fallback env LMS_CLIENT_SECRET + LMS_REDIRECT_URI
+// (pisah koma) seperti semula. Kosong dua-duanya = mati.
 import type { Database } from "bun:sqlite";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { getContent } from "./db";
@@ -9,11 +12,44 @@ import { getUserById } from "./users";
 
 export const LMS_CLIENT_ID = "gezylms-pelatihan";
 
-export function oauthConfig() {
+export interface LmsClientSettings { secret_hash: string; redirect_uri: string; updated_at: string }
+export function getLmsSettings(db: Database): LmsClientSettings | null {
+  try {
+    return db.query("SELECT secret_hash,redirect_uri,updated_at FROM lms_client_settings WHERE id=1")
+      .get() as LmsClientSettings | null;
+  } catch { return null; }
+}
+export function saveLmsRedirect(db: Database, redirectUri: string): void {
+  db.query(`INSERT INTO lms_client_settings (id,secret_hash,redirect_uri,updated_at) VALUES (1,'',?,?)
+    ON CONFLICT(id) DO UPDATE SET redirect_uri=excluded.redirect_uri, updated_at=excluded.updated_at`)
+    .run(redirectUri, new Date().toISOString());
+}
+/** Buat/ganti secret: simpan hash saja, kembalikan teks polos untuk ditampilkan sekali. */
+export function rotateLmsSecret(db: Database, redirectUri: string): string {
+  const secret = randomBytes(32).toString("base64url");
+  db.query(`INSERT INTO lms_client_settings (id,secret_hash,redirect_uri,updated_at) VALUES (1,?,?,?)
+    ON CONFLICT(id) DO UPDATE SET secret_hash=excluded.secret_hash,
+      redirect_uri=excluded.redirect_uri, updated_at=excluded.updated_at`)
+    .run(sha256(secret), redirectUri, new Date().toISOString());
+  return secret;
+}
+export function disableLmsClient(db: Database): void {
+  db.query("DELETE FROM lms_client_settings WHERE id=1").run();
+}
+
+export function oauthConfig(db?: Database) {
+  const row = db ? getLmsSettings(db) : null;
+  if (row?.secret_hash && row.redirect_uri) {
+    return { redirects: [row.redirect_uri], enabled: true, source: "database" as const,
+      verifySecret: (candidate: string) => row.secret_hash.length === 64 &&
+        timingSafeEqual(Buffer.from(sha256(candidate)), Buffer.from(row.secret_hash)) };
+  }
   const secret = process.env.LMS_CLIENT_SECRET ?? "";
   const redirects = (process.env.LMS_REDIRECT_URI ?? "")
     .split(",").map((s) => s.trim()).filter(Boolean);
-  return { secret, redirects, enabled: secret.length >= 16 && redirects.length > 0 };
+  const enabled = secret.length >= 16 && redirects.length > 0;
+  return { redirects, enabled, source: enabled ? "env" as const : "belum" as const,
+    verifySecret: (candidate: string) => enabled && safeEqual(candidate, secret) };
 }
 
 const sha256 = (v: string) => createHash("sha256").update(v).digest("hex");
@@ -41,7 +77,7 @@ export function claimsFor(db: Database, userId: number) {
 }
 
 export function authorize(db: Database, request: Request, userId: number | null): Response {
-  const cfg = oauthConfig();
+  const cfg = oauthConfig(db);
   if (!cfg.enabled) return json({ error: "oauth_disabled" }, 404);
   const q = new URL(request.url).searchParams;
   const redirectUri = q.get("redirect_uri") ?? "";
@@ -67,10 +103,10 @@ export function authorize(db: Database, request: Request, userId: number | null)
 }
 
 export async function token(db: Database, request: Request): Promise<Response> {
-  const cfg = oauthConfig();
+  const cfg = oauthConfig(db);
   if (!cfg.enabled) return json({ error: "oauth_disabled" }, 404);
   const form = new URLSearchParams(await request.text());
-  if (!safeEqual(form.get("client_secret") ?? "", cfg.secret)
+  if (!cfg.verifySecret(form.get("client_secret") ?? "")
       || form.get("client_id") !== LMS_CLIENT_ID) return json({ error: "invalid_client" }, 401);
 
   if (form.get("grant_type") === "refresh_token") {
@@ -130,9 +166,9 @@ export async function verify(db: Database, request: Request): Promise<Response> 
 
 /** Directory pelatihan: program aktif + peserta lunas per program. */
 export function directory(db: Database, request: Request): Response {
-  const cfg = oauthConfig();
+  const cfg = oauthConfig(db);
   const auth = request.headers.get("authorization") ?? "";
-  if (!cfg.enabled || !auth.startsWith("Bearer ") || !safeEqual(auth.slice(7), cfg.secret))
+  if (!cfg.enabled || !auth.startsWith("Bearer ") || !cfg.verifySecret(auth.slice(7)))
     return json({ error: "unauthorized" }, 401);
   const { published } = getContent(db);
   const programs = (published.programs ?? []).filter((p) => p.status === "aktif")

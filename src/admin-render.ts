@@ -11,12 +11,12 @@ export function adminLayout(title: string, body: string): string {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} — Admin Gezy Academy</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="stylesheet" href="/styles.css?v=0.7.0">
+<link rel="stylesheet" href="/styles.css?v=0.8.0">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.7.0" defer></script>
+<script src="/app.js?v=0.8.0" defer></script>
 </body>
 </html>`;
 }
@@ -32,6 +32,7 @@ export function adminNav(csrf: string, active: string): string {
     ${item("/admin/kupon", "🎟️", "Kupon Promo", "kupon")}
     ${item("/admin/referral", "🤝", "Referral & Poin", "referral")}
     ${item("/admin/backup", "💾", "Backup & Restore", "backup")}
+    ${item("/admin/penghubung-lms", "🔗", "Penghubung LMS", "penghubung")}
   </nav></aside>`;
 }
 
@@ -458,4 +459,49 @@ export function renderAdminPeserta(
     }
   </main>`;
   return adminLayout("Peserta", body);
+}
+
+export function renderAdminPenghubungLms(opts: {
+  csrf: string; enabled: boolean; source: "database" | "env" | "belum";
+  redirectUri: string; updatedAt?: string; newSecret?: string;
+  message?: string; error?: string;
+}): string {
+  const status = opts.enabled
+    ? `Aktif — sumber pengaturan: ${opts.source === "database" ? "database (diatur dari halaman ini)" : "variabel lingkungan (.env)"}`
+    : "Belum aktif — peserta belum bisa masuk LMS dengan akun Academy.";
+  const body = `<header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Penghubung LMS</span><form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${esc(opts.csrf)}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
+  <main class="admin-main">
+    ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
+    ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
+    ${adminNav(opts.csrf, "penghubung")}
+    <section class="admin-section">
+      <h2>Penghubung LMS Pelatihan</h2>
+      <p>Status: <strong>${esc(status)}</strong></p>
+      <p>Client ID: <code>gezylms-pelatihan</code>${opts.updatedAt ? ` · Terakhir diubah ${esc(opts.updatedAt)}` : ""}</p>
+      ${opts.newSecret ? `<div class="form-success" role="alert">
+        <p><strong>Secret baru — salin sekarang, hanya ditampilkan sekali ini.</strong>
+        Academy hanya menyimpan hash-nya, jadi secret ini tidak bisa dilihat lagi.
+        Tempel nilai yang sama persis ke <code>.env</code> LMS pelatihan sebagai
+        <code>GEZYLOGIN_CLIENT_SECRET</code> dan <code>ACADEMY_LMS_SECRET</code>, lalu restart LMS.</p>
+        <p><code>${esc(opts.newSecret)}</code></p></div>` : ""}
+      <form method="post" action="/admin/penghubung-lms" class="admin-form">
+        <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
+        <label class="form-field"><span>Alamat callback LMS</span>
+          <input type="url" name="redirect_uri" value="${esc(opts.redirectUri)}"
+            placeholder="https://lms.gezytech.web.id/auth/callback" required></label>
+        <p class="form-hint">Harus alamat https persis seperti <code>GEZYLOGIN_REDIRECT_URI</code> di LMS.</p>
+        <button class="btn btn-ghost" type="submit" name="action" value="simpan">Simpan Alamat Callback</button>
+        <label class="check-field"><input type="checkbox" name="konfirmasi" value="1">
+          Saya paham secret lama berhenti berlaku dan LMS harus diperbarui dengan secret baru.</label>
+        <button class="btn btn-primary" type="submit" name="action" value="secret">${opts.source === "database" ? "Ganti Secret" : "Buat Secret"}</button>
+      </form>
+      ${opts.source === "database" ? `<form method="post" action="/admin/penghubung-lms" class="admin-form">
+        <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
+        <label class="check-field"><input type="checkbox" name="konfirmasi" value="1" required>
+          Saya paham peserta tidak bisa lagi masuk LMS sampai penghubung dibuat lagi.</label>
+        <button class="btn btn-danger" type="submit" name="action" value="matikan">Matikan Penghubung</button>
+      </form>` : ""}
+    </section>
+  </main>`;
+  return adminLayout("Penghubung LMS", body);
 }
