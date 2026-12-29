@@ -80,7 +80,7 @@ export function openDb(path: string): Database {
     CREATE INDEX IF NOT EXISTS idx_notifications_recipient
       ON notifications (recipient_kind, recipient_user_id, id);
   `);
-  // Profil peserta (0.9.0): foto profil tersimpan lokal di uploads.
+  // Profil peserta (0.9.1): foto profil tersimpan lokal di uploads.
   addColumnIfMissing(db, "users", "photo_name", "TEXT");
   addColumnIfMissing(db, "users", "photo_updated_at", "TEXT");
   seedIfEmpty(db);

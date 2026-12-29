@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 
-// Notifikasi lonceng pola keluarga Gezy (0.9.0, kata Pak Gun 29 Des 2026):
+// Notifikasi lonceng pola keluarga Gezy (0.9.1, kata Pak Gun 29 Des 2026):
 // tersimpan di database, dedup_key unik anti-spam (peristiwa yang sama
 // tidak menotifikasi dua kali), pelaku tidak menotifikasi dirinya sendiri.
 // Penerima: admin (pendaftar baru, bukti pembayaran, klaim bonus) dan

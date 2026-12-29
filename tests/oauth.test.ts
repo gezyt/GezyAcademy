@@ -39,7 +39,10 @@ describe("Penyedia login LMS pelatihan", () => {
         client_secret: SECRET, code_verifier: verifier }).toString(),
     }));
     expect(tok.status).toBe(200);
-    const tokens = await tok.json() as { access_token: string };
+    const tokens = await tok.json() as { access_token: string; id_token: string };
+    const payload = JSON.parse(Buffer.from(tokens.id_token.split(".")[1], "base64url").toString());
+    expect(payload.iss).toBe("http://localhost");
+    expect(payload.aud).toBe("gezylms-pelatihan");
     const info = await app.handle(new Request("http://localhost/oauth/userinfo",
       { headers: { authorization: `Bearer ${tokens.access_token}` } }));
     const claims = await info.json() as { roles: string[]; programs: string[] };

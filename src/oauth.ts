@@ -113,7 +113,7 @@ export async function token(db: Database, request: Request): Promise<Response> {
     const row = db.query("SELECT user_id,expires_at FROM oauth_tokens WHERE refresh_hash=?")
       .get(sha256(form.get("refresh_token") ?? "")) as { user_id: number; expires_at: string } | null;
     if (!row || new Date(row.expires_at).getTime() < Date.now()) return json({ error: "invalid_grant" }, 400);
-    return issueTokens(db, row.user_id, "");
+    return issueTokens(db, row.user_id, "", request);
   }
   if (form.get("grant_type") !== "authorization_code") return json({ error: "unsupported_grant_type" }, 400);
   const codeHash = sha256(form.get("code") ?? "");
@@ -125,10 +125,10 @@ export async function token(db: Database, request: Request): Promise<Response> {
   const verifier = form.get("code_verifier") ?? "";
   if (b64url(createHash("sha256").update(verifier).digest()) !== row.code_challenge)
     return json({ error: "invalid_grant" }, 400);
-  return issueTokens(db, row.user_id, row.nonce);
+  return issueTokens(db, row.user_id, row.nonce, request);
 }
 
-function issueTokens(db: Database, userId: number, nonce: string): Response {
+function issueTokens(db: Database, userId: number, nonce: string, request: Request): Response {
   const claims = claimsFor(db, userId);
   if (!claims) return json({ error: "access_denied" }, 403);
   const access = b64url(randomBytes(32));
@@ -136,7 +136,8 @@ function issueTokens(db: Database, userId: number, nonce: string): Response {
   db.query("INSERT INTO oauth_tokens (access_hash,refresh_hash,user_id,expires_at) VALUES (?,?,?,?)")
     .run(sha256(access), sha256(refresh), userId, new Date(Date.now() + 7 * 86400_000).toISOString());
   const now = Math.floor(Date.now() / 1000);
-  const payload = { ...claims, aud: LMS_CLIENT_ID, iat: now, exp: now + 900, nonce };
+  const iss = (process.env.ACADEMY_ISSUER ?? new URL(request.url).origin).replace(/\/$/, "");
+  const payload = { ...claims, iss, aud: LMS_CLIENT_ID, iat: now, exp: now + 900, nonce };
   const idToken = `${b64url(Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })))}.${b64url(Buffer.from(JSON.stringify(payload)))}.`;
   return json({ access_token: access, id_token: idToken, refresh_token: refresh, token_type: "Bearer", expires_in: 900 });
 }

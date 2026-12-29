@@ -12,12 +12,12 @@ export function adminLayout(title: string, body: string): string {
 <title>${esc(title)} — Admin Gezy Academy</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.9.0">
+<link rel="stylesheet" href="/styles.css?v=0.9.1">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.9.0" defer></script>
+<script src="/app.js?v=0.9.1" defer></script>
 </body>
 </html>`;
 }
