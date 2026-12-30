@@ -12,12 +12,12 @@ export function adminLayout(title: string, body: string): string {
 <title>${esc(title)} — Admin Gezy Academy</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.9.2">
+<link rel="stylesheet" href="/styles.css?v=0.9.3">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.9.2" defer></script>
+<script src="/app.js?v=0.9.3" defer></script>
 </body>
 </html>`;
 }
@@ -95,10 +95,18 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
           `<select name="prog_${i}_status">
             <option value="aktif" ${p.status === "aktif" ? "selected" : ""}>Aktif</option>
             <option value="penuh" ${p.status === "penuh" ? "selected" : ""}>Kuota penuh</option>
-            <option value="nonaktif" ${p.status === "nonaktif" ? "selected" : ""}>Belum dibuka</option>
+            <option value="nonaktif" ${p.status === "nonaktif" ? "selected" : ""}>Belum dibuka (tidak tampil di halaman publik)</option>
           </select>`,
         )}
         ${field("Urutan tampil", `<input type="number" name="prog_${i}_order" value="${p.order}" step="1">`)}
+        ${field(
+          "Jenis kartu",
+          `<select name="prog_${i}_kind">
+            <option value="level" ${p.kind === "level" ? "selected" : ""}>Penawaran biasa</option>
+            <option value="paket" ${p.kind === "paket" ? "selected" : ""}>Paket</option>
+            <option value="mentoring" ${p.kind === "mentoring" ? "selected" : ""}>Mentoring / konsultasi (strip lebar)</option>
+          </select>`,
+        )}
       </div>
       ${field("Deskripsi", textArea(`prog_${i}_description`, p.description, LIMITS.description))}
       ${field("Fitur / materi (satu per baris)", textArea(`prog_${i}_features`, p.features.join("\n"), LIMITS.featureLine * LIMITS.maxFeatures, 6))}
@@ -109,6 +117,9 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
       </div>
       <label class="check-field"><input type="checkbox" name="prog_${i}_highlight" value="1" ${p.highlight ? "checked" : ""}> Tonjolkan kartu ini</label>
       <label class="check-field"><input type="checkbox" name="prog_${i}_bonus_eligible" value="1" ${p.bonusEligible ? "checked" : ""}> Peserta lunas berhak klaim 1 aplikasi bonus</label>
+      <label class="check-field"><input type="checkbox" name="prog_${i}_delete" value="1"> Hapus kartu penawaran ini</label>
+      <label class="check-field"><input type="checkbox" name="prog_${i}_delete_confirm" value="1"> Saya yakin menghapus kartu ini</label>
+      <small>Hapus berlaku saat Simpan Draft lalu Terbitkan. Kartu yang sudah punya peserta/pembayaran tidak bisa dihapus; ubah statusnya menjadi Belum dibuka agar tidak tampil di halaman publik.</small>
     </fieldset>`,
     )
     .join("");
@@ -192,8 +203,47 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
       </section>
 
       <section class="admin-section">
-        <h2>Program, Level &amp; Paket</h2>
+        <h2>Kartu Penawaran</h2>
+        <p class="table-muted">Tambah, ubah, dan hapus kartu penawaran di sini. Urutan tampil diatur angka "Urutan tampil" tiap kartu. Semua perubahan ikut alur Simpan Draft → Pratinjau → Terbitkan.</p>
         ${programFields}
+        <fieldset class="admin-fieldset">
+          <legend>Tambah kartu penawaran baru</legend>
+          <div class="form-grid">
+            ${field("Nama program", textInput("prog_new_name", "", LIMITS.programName))}
+            ${field("Tagline", textInput("prog_new_tagline", "", LIMITS.tagline))}
+            ${field("Harga (Rp, kosongkan untuk konsultasi)", `<input type="number" name="prog_new_price" value="" min="0" step="1000">`)}
+            ${field("Harga coret (Rp, opsional)", `<input type="number" name="prog_new_compare" value="" min="0" step="1000">`)}
+            ${field("Jadwal (teks)", textInput("prog_new_schedule", "", LIMITS.scheduleText))}
+            ${field("Kuota peserta (opsional)", `<input type="number" name="prog_new_quota" value="" min="0" step="1">`)}
+            ${field(
+              "Status",
+              `<select name="prog_new_status">
+                <option value="aktif" selected>Aktif</option>
+                <option value="penuh">Kuota penuh</option>
+                <option value="nonaktif">Belum dibuka (tidak tampil di halaman publik)</option>
+              </select>`,
+            )}
+            ${field("Urutan tampil (kosongkan = paling akhir)", `<input type="number" name="prog_new_order" value="" step="1">`)}
+            ${field(
+              "Jenis kartu",
+              `<select name="prog_new_kind">
+                <option value="level" selected>Penawaran biasa</option>
+                <option value="paket">Paket</option>
+                <option value="mentoring">Mentoring / konsultasi (strip lebar)</option>
+              </select>`,
+            )}
+          </div>
+          ${field("Deskripsi", textArea("prog_new_description", "", LIMITS.description))}
+          ${field("Fitur / materi (satu per baris)", textArea("prog_new_features", "", LIMITS.featureLine * LIMITS.maxFeatures, 6))}
+          ${field("Catatan bonus (opsional)", textInput("prog_new_bonus", "", LIMITS.bonusNote))}
+          <div class="form-grid">
+            ${field("Tautan kelas live Meet/Zoom (privat)", textInput("prog_new_class_link", "", LIMITS.classLink))}
+            ${field("Tautan LMS (privat)", textInput("prog_new_lms_link", "", LIMITS.classLink))}
+          </div>
+          <label class="check-field"><input type="checkbox" name="prog_new_highlight" value="1"> Tonjolkan kartu ini</label>
+          <label class="check-field"><input type="checkbox" name="prog_new_bonus_eligible" value="1"> Peserta lunas berhak klaim 1 aplikasi bonus</label>
+          <small>Kosongkan nama program jika tidak menambah kartu.</small>
+        </fieldset>
       </section>
 
       <section class="admin-section">

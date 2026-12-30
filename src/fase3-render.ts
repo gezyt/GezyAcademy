@@ -227,7 +227,7 @@ export function renderAdminKlaimBonus(
     ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
     ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
     ${adminNav(opts.csrf, "klaim")}
-    <p class="table-muted">Peserta Level 3 dan Paket Lengkap yang sudah lunas memilih 1 aplikasi bonus dari dashboard mereka. Ubah statusnya di sini sampai selesai diserahkan.</p>
+    <p class="table-muted">Peserta program berbonus (Penawaran 2) yang sudah lunas memilih 1 aplikasi bonus dari dashboard mereka. Ubah statusnya di sini sampai selesai diserahkan.</p>
     ${
       claims.length
         ? `<div class="table-wrap"><table class="participant-table">

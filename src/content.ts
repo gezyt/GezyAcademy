@@ -55,7 +55,7 @@ export const DEFAULT_REFERRAL: ReferralSettings = {
   minRedeem: 25000,
   maxDiscountPercent: 50,
   promoText:
-    "Halo, saya {nama}. Saya baru daftar Gezy Academy, pelatihan online untuk guru dan umum: belajar memanfaatkan Muse, lalu membangun aplikasi sendiri lewat ngobrol. Ada 3 level mulai Rp75.000, online/live via GMeet, Zoom, dan LMS. Level 3 ada bonus 1 aplikasi Gezy siap pakai dan siap oprek. Daftar lewat tautan saya ya: {tautan}",
+    "Halo, saya {nama}. Saya baru daftar Gezy Academy, pelatihan vibe-coding membuat aplikasi berbasis web untuk guru dan umum. Ada 2 penawaran mulai Rp199.000, online/live via GMeet, Zoom, dan LMS. Penawaran 2 ada bonus 1 aplikasi Gezy siap pakai dan siap oprek. Daftar lewat tautan saya ya: {tautan}",
 };
 
 export interface SiteContent {
@@ -115,7 +115,7 @@ export function seedContent(): SiteContent {
       badge: "Pelatihan online/live untuk guru dan umum",
       title: "Dari Ngobrol, Jadi Aplikasi.",
       subtitle:
-        "Gezy Academy adalah pelatihan pemanfaatan Muse dan membangun aplikasi, dibimbing langsung dari pengalaman nyata membangun ekosistem Gezy. Belajar live lewat Google Meet/Zoom, materi dan tugas di LMS, praktik dari masalah kerja Anda sendiri.",
+        "Gezy Academy adalah pelatihan vibe-coding membuat aplikasi berbasis web, dibimbing langsung dari pengalaman nyata membangun ekosistem Gezy. Belajar live lewat Google Meet/Zoom, materi dan tugas di LMS, praktik dari masalah kerja Anda sendiri.",
       ctaText: "Daftar Sekarang",
       secondaryCtaText: "Lihat Bonus Aplikasi",
       chips: ["Online/live Google Meet & Zoom", "Materi & tugas di LMS", "Untuk guru dan umum"],
@@ -124,23 +124,26 @@ export function seedContent(): SiteContent {
     },
     programs: [
       {
-        slug: "level-1-kenal-mahir-muse",
+        slug: "penawaran-1-vibe-coding-aplikasi-web",
         kind: "level",
-        name: "Level 1 — Kenal & Mahir Muse",
-        tagline: "Untuk pemula yang ingin Muse jadi asisten kerja harian.",
+        name: "Penawaran 1 — Vibe-Coding Membuat Aplikasi Berbasis Web",
+        tagline: "Belajar membangun aplikasi web sendiri ala vibe-coding, dari ide sampai online.",
         description:
-          "Belajar cara ngobrol yang benar dengan Muse, memberi konteks, dan mengolah dokumen, foto, dan file menjadi hasil kerja yang siap pakai.",
+          "Kita jadi mandornya, AI yang menulis, kita yang memutuskan dan memeriksa. Dari rancangan, bangun, uji, sampai aplikasi terbit online dan bisa dibuka orang lain.",
         features: [
-          "Cara memberi perintah dan konteks yang jelas",
-          "Membuat surat, laporan, dan dokumen kerja",
-          "Mengolah spreadsheet dan presentasi",
-          "Riset dan merangkum bahan dengan cepat",
-          "Menjaga keamanan data saat memakai AI",
-          "Praktik: satu pekerjaan nyata Anda selesai dibantu Muse",
+          "Cara develop aplikasi ala vibe-coding: memberi perintah yang baik dan memeriksa hasil AI",
+          "Alur kerja satu aplikasi: rancangan, bangun bertahap, uji, perbaiki, terbitkan",
+          "Alat yang dibutuhkan: laptop, VPS, editor, dan terminal secukupnya",
+          "Akun yang harus punya: GitHub, Cloudflare, domain, VPS, dan AI",
+          "Menggunakan GitHub: repo, commit, push, kunci deploy, dan riwayat perubahan",
+          "Menggunakan Cloudflare: domain, DNS, subdomain, HTTPS, cache, dan proxy",
+          "Stack aplikasi pilihan: Bun + Elysia + MariaDB",
+          "Pasang aplikasi di VPS dengan Nginx (domain + HTTPS) dan PM2 (tetap hidup, lihat log)",
+          "Praktik: satu aplikasi web Anda online",
         ],
-        price: 75000,
+        price: 199000,
         compareAtPrice: null,
-        scheduleText: "Jadwal batch perdana diumumkan menyusul",
+        scheduleText: "Jadwal batch diumumkan menyusul",
         quota: null,
         status: "aktif",
         order: 1,
@@ -151,106 +154,29 @@ export function seedContent(): SiteContent {
         bonusEligible: false,
       },
       {
-        slug: "level-2-ngobrol-jadi-aplikasi",
-        kind: "level",
-        name: "Level 2 — Ngobrol Jadi Aplikasi",
-        tagline: "Untuk yang ingin membangun aplikasi web sendiri.",
+        slug: "penawaran-2-vibe-coding-bonus-aplikasi-gezy",
+        kind: "paket",
+        name: "Penawaran 2 — Vibe-Coding Membuat Aplikasi Berbasis Web + Bonus 1 Aplikasi Gezy",
+        tagline: "Semua isi Penawaran 1, pulang membawa bonus 1 aplikasi Gezy.",
         description:
-          "Dari ide menjadi aplikasi web yang online: merancang kebutuhan, membangun dengan Bun, Elysia, dan bun:sqlite, lalu menerbitkannya ke server.",
+          "Sama dengan Penawaran 1, ditambah bonus memilih 1 aplikasi Gezy siap pakai dan siap oprek dari katalog bonus, untuk dipakai dan dikembangkan sendiri.",
         features: [
-          "Mengubah ide menjadi rencana aplikasi yang jelas",
-          "Membangun aplikasi web dengan Bun + Elysia + bun:sqlite",
-          "Login pengguna dan pengelolaan data (CRUD)",
-          "Tampilan responsif untuk HP, tablet, dan laptop",
-          "GitHub dan deploy ke VPS sampai aplikasi online",
-          "Praktik: satu aplikasi Anda online dan bisa dibuka orang lain",
-        ],
-        price: 199000,
-        compareAtPrice: null,
-        scheduleText: "Jadwal batch perdana diumumkan menyusul",
-        quota: null,
-        status: "aktif",
-        order: 2,
-        highlight: false,
-        bonusNote: "",
-        classLink: "",
-        lmsLink: "",
-        bonusEligible: false,
-      },
-      {
-        slug: "level-3-bangun-ekosistem",
-        kind: "level",
-        name: "Level 3 — Bangun Ekosistem",
-        tagline: "Untuk yang ingin menghubungkan banyak aplikasi menjadi satu sistem.",
-        description:
-          "Melanjutkan aplikasi tunggal menjadi ekosistem: login terpusat (SSO), API, sinkronisasi data antar-aplikasi, keamanan, audit, dan backup, mencontoh pola ekosistem Gezy.",
-        features: [
-          "Login terpusat (SSO) untuk banyak aplikasi",
-          "API dan sinkronisasi data antar-aplikasi",
-          "Keamanan: sesi, hak akses, dan audit",
-          "Backup dan perawatan aplikasi jangka panjang",
-          "Praktik: rancangan ekosistem aplikasi Anda sendiri",
+          "Semua materi Penawaran 1 — Vibe-Coding Membuat Aplikasi Berbasis Web",
+          "Bonus pilih 1 aplikasi Gezy siap pakai dan siap oprek",
+          "Belajar live lewat Google Meet/Zoom + LMS",
+          "Praktik sampai aplikasi Anda online",
         ],
         price: 399000,
         compareAtPrice: null,
-        scheduleText: "Jadwal batch perdana diumumkan menyusul",
+        scheduleText: "Jadwal batch diumumkan menyusul",
         quota: null,
         status: "aktif",
-        order: 3,
-        highlight: false,
+        order: 2,
+        highlight: true,
         bonusNote: "Bonus: pilih 1 aplikasi Gezy siap pakai dan siap oprek dari katalog bonus.",
         classLink: "",
         lmsLink: "",
         bonusEligible: true,
-      },
-      {
-        slug: "paket-lengkap-3-level",
-        kind: "paket",
-        name: "Paket Lengkap 3 Level",
-        tagline: "Jalur penuh dari pemula sampai membangun ekosistem.",
-        description:
-          "Ikuti Level 1, Level 2, dan Level 3 dalam satu paket. Bonus aplikasi Gezy dari Level 3 tetap Anda dapatkan.",
-        features: [
-          "Semua materi Level 1, 2, dan 3",
-          "Bonus pilih 1 aplikasi Gezy siap pakai dan siap oprek",
-          "Belajar live lewat Google Meet/Zoom + LMS",
-          "Praktik bertahap dari pekerjaan nyata sampai aplikasi online",
-        ],
-        price: 499000,
-        compareAtPrice: 673000,
-        scheduleText: "Jadwal batch perdana diumumkan menyusul",
-        quota: null,
-        status: "aktif",
-        order: 4,
-        highlight: true,
-        bonusNote: "Bonus aplikasi Gezy tetap dapat, sama seperti Level 3.",
-        classLink: "",
-        lmsLink: "",
-        bonusEligible: true,
-      },
-      {
-        slug: "mentoring-proyek",
-        kind: "mentoring",
-        name: "Mentoring Proyek / In-house",
-        tagline: "Pendampingan 1-on-1 atau pelatihan khusus satu instansi.",
-        description:
-          "Untuk kebutuhan khusus: mendampingi proyek aplikasi Anda, atau pelatihan in-house untuk sekolah dan instansi. Materi dan jadwal disesuaikan kebutuhan.",
-        features: [
-          "Pendampingan proyek secara personal",
-          "Materi disesuaikan masalah nyata Anda",
-          "Bisa untuk individu, sekolah, atau instansi",
-        ],
-        price: null,
-        compareAtPrice: null,
-        scheduleText: "Jadwal disepakati bersama",
-        quota: null,
-        status: "aktif",
-        order: 5,
-        highlight: false,
-        bonusNote: "",
-        classLink: "",
-        lmsLink: "",
-        bonusEligible: false,
       },
     ],
     bonusCatalog: [
@@ -300,28 +226,28 @@ export function seedContent(): SiteContent {
         id: "faq-untuk-siapa",
         question: "Pelatihan ini untuk siapa?",
         answer:
-          "Untuk guru dan umum, termasuk yang belum bisa pemrograman. Level 1 mulai dari dasar memakai Muse, Level 2 dan 3 untuk yang ingin membangun aplikasi.",
+          "Untuk guru dan umum, termasuk yang belum bisa pemrograman. Materinya mulai dari cara vibe-coding sampai aplikasi web Anda online.",
         order: 1,
       },
       {
         id: "faq-format",
         question: "Belajarnya bagaimana?",
         answer:
-          "Online dan live lewat Google Meet/Zoom bersama mentor, dengan materi dan tugas di LMS. Setiap level ada praktik dari masalah nyata peserta.",
+          "Online dan live lewat Google Meet/Zoom bersama mentor, dengan materi dan tugas di LMS. Ada praktik dari masalah nyata peserta sampai aplikasi online.",
         order: 2,
       },
       {
         id: "faq-bonus",
         question: "Bonus aplikasi Gezy itu maksudnya apa?",
         answer:
-          "Peserta Level 3 dan Paket Lengkap boleh memilih 1 aplikasi dari katalog bonus Gezy Academy. Aplikasi boleh dipakai dan dioprek untuk kebutuhan sendiri atau instansinya, tidak untuk dijual ulang atau disebarluaskan source-nya. Biaya VPS dan domain ditanggung peserta, dan lisensi asal aplikasi tetap berlaku.",
+          "Peserta Penawaran 2 boleh memilih 1 aplikasi dari katalog bonus Gezy Academy. Aplikasi boleh dipakai dan dioprek untuk kebutuhan sendiri atau instansinya, tidak untuk dijual ulang atau disebarluaskan source-nya. Biaya VPS dan domain ditanggung peserta, dan lisensi asal aplikasi tetap berlaku.",
         order: 3,
       },
       {
         id: "faq-mulai",
-        question: "Saya pemula, mulai dari level mana?",
+        question: "Saya pemula, pilih penawaran yang mana?",
         answer:
-          "Mulai dari Level 1. Kalau sudah terbiasa memakai Muse dan ingin langsung membangun aplikasi, Anda bisa langsung mengambil Level 2 atau Paket Lengkap.",
+          "Penawaran 1 cukup untuk belajar vibe-coding membuat aplikasi web. Ambil Penawaran 2 bila sekalian ingin bonus 1 aplikasi Gezy siap pakai dan siap oprek.",
         order: 4,
       },
       {
@@ -382,9 +308,12 @@ export function normalizeContent(content: SiteContent): SiteContent {
     program.classLink = typeof program.classLink === "string" ? program.classLink : "";
     program.lmsLink = typeof program.lmsLink === "string" ? program.lmsLink : "";
     if (typeof program.bonusEligible !== "boolean") {
-      // Konten lama (Fase 1-2): Level 3 dan Paket Lengkap berhak atas bonus.
+      // Konten lama (Fase 1-2): Level 3 dan Paket Lengkap berhak atas bonus;
+      // penawaran baru: Penawaran 2 yang berhak.
       program.bonusEligible =
-        program.slug === "level-3-bangun-ekosistem" || program.slug === "paket-lengkap-3-level";
+        program.slug === "penawaran-2-vibe-coding-bonus-aplikasi-gezy" ||
+        program.slug === "level-3-bangun-ekosistem" ||
+        program.slug === "paket-lengkap-3-level";
     }
   }
   return content;
@@ -397,6 +326,16 @@ export function formatRupiah(value: number | null): string {
 
 export function sortedPrograms(content: SiteContent): Program[] {
   return [...content.programs].sort((a, b) => a.order - b.order);
+}
+
+/**
+ * Program yang tampil di halaman publik (landing + pilihan daftar).
+ * Status "nonaktif" (Belum dibuka di admin) disembunyikan dari publik
+ * (30 Des 2026: penawaran lama dibersihkan); admin tetap melihat dan
+ * bisa mengaktifkannya lagi. "penuh" tetap tampil berlabel Kuota Penuh.
+ */
+export function publicPrograms(content: SiteContent): Program[] {
+  return sortedPrograms(content).filter((p) => p.status !== "nonaktif");
 }
 
 export function visibleBonus(content: SiteContent): BonusApp[] {

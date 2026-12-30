@@ -1,4 +1,4 @@
-import { formatRupiah, sortedPrograms, type Program, type SiteContent } from "./content";
+import { formatRupiah, publicPrograms, sortedPrograms, type Program, type SiteContent } from "./content";
 import { avatarHtml, esc, footer, header, layout, participantFooter, participantSidebar, passwordInput, priceHtml, waLink } from "./render";
 import { displayWa, enrollmentFinalPrice, formatTanggal, type Enrollment, type User } from "./users";
 import type { BonusClaim, Certificate, PaymentProof } from "./fase3";
@@ -19,7 +19,7 @@ function programOptions(
   enrolledSlugs: Set<string>,
   quotaFullSlugs: Set<string>,
 ): string {
-  return sortedPrograms(content)
+  return publicPrograms(content)
     .map((p) => {
       const enrolled = enrolledSlugs.has(p.slug);
       const full = quotaFullSlugs.has(p.slug) || p.status === "penuh";
@@ -64,8 +64,9 @@ export function renderDaftarForm(
   } = {},
 ): string {
   const programs = sortedPrograms(content);
-  const selected =
+  const selectedFound =
     programs.find((p) => p.slug === (opts.values?.programSlug ?? opts.selectedSlug)) ?? null;
+  const selected = selectedFound && selectedFound.status !== "nonaktif" ? selectedFound : null;
   const loggedIn = Boolean(opts.user);
   const closed = !content.hero.registrationOpen;
 
@@ -73,7 +74,7 @@ export function renderDaftarForm(
     ? `<article class="glass daftar-card">
         <h1>Pendaftaran sedang ditutup</h1>
         <p>Pendaftaran Gezy Academy saat ini sedang ditutup. Pantau pengumuman di halaman utama untuk batch berikutnya.</p>
-        <a class="btn btn-ghost btn-large" href="/#level">Kembali ke Pilihan Level</a>
+        <a class="btn btn-ghost btn-large" href="/#level">Kembali ke Pilihan Penawaran</a>
       </article>`
     : `<article class="glass daftar-card">
         <h1>${loggedIn ? "Tambah Program" : "Daftar Gezy Academy"}</h1>

@@ -64,7 +64,7 @@ async function daftar(
   const wa = overrides.wa ?? `08120000${String(1000 + waCounter)}`;
   const res = await postForm(app, "/daftar", {
     nama: "Peserta Contoh Fiktif",
-    program: "level-1-kenal-mahir-muse",
+    program: "penawaran-1-vibe-coding-aplikasi-web",
     password: "password-contoh-123",
     password_confirm: "password-contoh-123",
     ...overrides,
@@ -281,7 +281,7 @@ describe("Fase 3 — bukti pembayaran", () => {
 describe("Fase 3 — klaim bonus", () => {
   test("hanya program eligible dan lunas; satu klaim; ganti sebelum diproses; terkunci sesudahnya", async () => {
     const { app, db } = makeApp();
-    // Level 1 lunas tetap tidak eligible.
+    // Penawaran 1 lunas tetap tidak eligible.
     const l1 = await daftar(app);
     const admin = await loginAdmin(app);
     await postForm(app, "/admin/peserta/lunas",
@@ -291,9 +291,9 @@ describe("Fase 3 — klaim bonus", () => {
       { csrf: csrfL1, enrollment_id: String(enrollmentOf(db).id), bonus_id: "gezycbt" }, l1.cookie);
     expect(decodeURIComponent(klaimL1.headers.get("location") ?? "")).toContain("tidak termasuk bonus");
 
-    // Level 3 belum lunas tidak bisa klaim.
-    const l3 = await daftar(app, { program: "level-3-bangun-ekosistem", nama: "Peserta Level Tiga" });
-    const enrollmentL3 = enrollmentOf(db, "level-3-bangun-ekosistem");
+    // Penawaran 2 belum lunas tidak bisa klaim.
+    const l3 = await daftar(app, { program: "penawaran-2-vibe-coding-bonus-aplikasi-gezy", nama: "Peserta Penawaran Dua" });
+    const enrollmentL3 = enrollmentOf(db, "penawaran-2-vibe-coding-bonus-aplikasi-gezy");
     const csrfL3 = await csrfDashboard(app, l3.cookie);
     const belumLunas = await postForm(app, "/dashboard/klaim-bonus",
       { csrf: csrfL3, enrollment_id: String(enrollmentL3.id), bonus_id: "gezycbt" }, l3.cookie);
@@ -315,7 +315,7 @@ describe("Fase 3 — klaim bonus", () => {
     // Admin memproses, pilihan terkunci.
     const adminPage = await (await get(app, "/admin/klaim-bonus", admin.cookie)).text();
     expect(adminPage).toContain("GezyLMS");
-    expect(adminPage).toContain("Peserta Level Tiga");
+    expect(adminPage).toContain("Peserta Penawaran Dua");
     await postForm(app, "/admin/klaim-bonus/status",
       { csrf: admin.csrf, claim_id: String(claims[0]!.id), status: "diproses", note: "Source sedang disiapkan." },
       admin.cookie);
@@ -334,9 +334,8 @@ describe("Fase 3 — klaim bonus", () => {
   test("bonusEligible bisa diubah admin; konten lama ternormalisasi", async () => {
     const { app, db } = makeApp();
     const { published } = getContent(db);
-    expect(published.programs.find((p) => p.slug === "level-3-bangun-ekosistem")!.bonusEligible).toBe(true);
-    expect(published.programs.find((p) => p.slug === "paket-lengkap-3-level")!.bonusEligible).toBe(true);
-    expect(published.programs.find((p) => p.slug === "level-1-kenal-mahir-muse")!.bonusEligible).toBe(false);
+    expect(published.programs.find((p) => p.slug === "penawaran-2-vibe-coding-bonus-aplikasi-gezy")!.bonusEligible).toBe(true);
+    expect(published.programs.find((p) => p.slug === "penawaran-1-vibe-coding-aplikasi-web")!.bonusEligible).toBe(false);
 
     // Simulasikan konten lama tanpa kolom bonusEligible.
     const { draft } = getContent(db);
@@ -344,17 +343,17 @@ describe("Fase 3 — klaim bonus", () => {
     saveDraft(db, draft);
     publishDraft(db);
     const sesudah = getContent(db).published;
-    expect(sesudah.programs.find((p) => p.slug === "level-3-bangun-ekosistem")!.bonusEligible).toBe(true);
+    expect(sesudah.programs.find((p) => p.slug === "penawaran-2-vibe-coding-bonus-aplikasi-gezy")!.bonusEligible).toBe(true);
 
-    // Admin mematikan bonus Level 3 lewat editor (indeks program urutan tampil: L3 = 2).
+    // Admin mematikan bonus Penawaran 2 lewat editor (indeks program urutan tampil: Penawaran 2 = 1).
     const admin = await loginAdmin(app);
     const adminPage = await (await get(app, "/admin", admin.cookie)).text();
     expect(adminPage).toContain("berhak klaim 1 aplikasi bonus");
     await postForm(app, "/admin/simpan",
-      { csrf: admin.csrf, prog_2_slug: "level-3-bangun-ekosistem" }, admin.cookie);
+      { csrf: admin.csrf, prog_1_slug: "penawaran-2-vibe-coding-bonus-aplikasi-gezy" }, admin.cookie);
     await postForm(app, "/admin/terbitkan", { csrf: admin.csrf }, admin.cookie);
     expect(
-      getContent(db).published.programs.find((p) => p.slug === "level-3-bangun-ekosistem")!.bonusEligible,
+      getContent(db).published.programs.find((p) => p.slug === "penawaran-2-vibe-coding-bonus-aplikasi-gezy")!.bonusEligible,
     ).toBe(false);
   });
 });
@@ -386,7 +385,7 @@ describe("Fase 3 — sertifikat dan ringkasan", () => {
     expect(publik.status).toBe(200);
     const html = await publik.text();
     expect(html).toContain("Siti Contoh Fiktif");
-    expect(html).toContain("Level 1");
+    expect(html).toContain("Penawaran 1");
     expect(html).toContain(cert.number);
     expect(html).toContain("terverifikasi asli");
     expect(html).toContain("Cetak / Simpan PDF");
@@ -419,12 +418,12 @@ describe("Fase 3 — sertifikat dan ringkasan", () => {
     const admin = await loginAdmin(app);
     await buatKupon(app, admin, { code: "HEMAT10", kind: "percent", value: "10" });
 
-    const a = await daftar(app, { coupon: "HEMAT10" }); // L1 75.000 -> 67.500
-    const b = await daftar(app, { program: "level-3-bangun-ekosistem", nama: "Peserta B" });
-    const c = await daftar(app, { program: "level-2-ngobrol-jadi-aplikasi", nama: "Peserta C" });
+    const a = await daftar(app, { coupon: "HEMAT10" }); // Penawaran 1 199.000 -> 179.100
+    const b = await daftar(app, { program: "penawaran-2-vibe-coding-bonus-aplikasi-gezy", nama: "Peserta B" });
+    const c = await daftar(app, { nama: "Peserta C" });
 
     const enrollmentA = db.query("SELECT id FROM enrollments WHERE coupon_code = 'HEMAT10'").get() as { id: number };
-    const enrollmentB = enrollmentOf(db, "level-3-bangun-ekosistem");
+    const enrollmentB = enrollmentOf(db, "penawaran-2-vibe-coding-bonus-aplikasi-gezy");
     await postForm(app, "/admin/peserta/lunas",
       { csrf: admin.csrf, enrollment_id: String(enrollmentA.id), paid: "1" }, admin.cookie);
     await postForm(app, "/admin/peserta/lunas",
@@ -437,7 +436,7 @@ describe("Fase 3 — sertifikat dan ringkasan", () => {
     const cLogin = await postForm(app, "/masuk", { wa: c.wa, password: "password-contoh-123" });
     const cookieC = cookieOf(cLogin, "gezy_user_session");
     const csrfC = await csrfDashboard(app, cookieC);
-    await uploadProof(app, cookieC, csrfC, enrollmentOf(db, "level-2-ngobrol-jadi-aplikasi").id,
+    await uploadProof(app, cookieC, csrfC, (db.query("SELECT e.id FROM enrollments e JOIN users u ON u.id = e.user_id WHERE u.nama = 'Peserta C'").get() as { id: number }).id,
       new File([pngBytes()], "bukti.png", { type: "image/png" }));
     void a;
 
@@ -448,12 +447,12 @@ describe("Fase 3 — sertifikat dan ringkasan", () => {
     expect(summary.belumBayar).toBe(1);
     expect(summary.menungguPemeriksaan).toBe(1);
     expect(summary.klaimBerjalan).toBe(1);
-    expect(summary.totalPendapatan).toBe(67500 + 399000);
-    expect(summary.perProgram.find((r) => r.program_slug === "level-1-kenal-mahir-muse")!.pendapatan).toBe(67500);
+    expect(summary.totalPendapatan).toBe(179100 + 399000);
+    expect(summary.perProgram.find((r) => r.program_slug === "penawaran-1-vibe-coding-aplikasi-web")!.pendapatan).toBe(179100);
 
     const page = await (await get(app, "/admin/ringkasan", admin.cookie)).text();
     expect(page).toContain("Total pendapatan (lunas)");
-    expect(page).toContain("Rp466.500");
+    expect(page).toContain("Rp578.100");
     expect(page).toContain("Pengingat Peserta Belum Bayar");
     expect(page).toContain("Peserta C");
   });
@@ -469,19 +468,19 @@ describe("Fase 3 — kupon promo", () => {
     const a = await daftar(app, { coupon: "hemat10" });
     expect(a.res.status).toBe(302);
     let enrollment = enrollmentOf(db);
-    expect(enrollment.original_price).toBe(75000);
-    expect(enrollment.discount_amount).toBe(7500);
-    expect(enrollment.final_price).toBe(67500);
+    expect(enrollment.original_price).toBe(199000);
+    expect(enrollment.discount_amount).toBe(19900);
+    expect(enrollment.final_price).toBe(179100);
     expect(enrollment.coupon_code).toBe("HEMAT10");
     const dash = await (await get(app, "/dashboard", a.cookie)).text();
-    expect(dash).toContain("Rp67.500");
+    expect(dash).toContain("Rp179.100");
     expect(dash).toContain("Kupon HEMAT10");
 
-    const b = await daftar(app, { coupon: "POTONG25", program: "level-2-ngobrol-jadi-aplikasi" });
+    const b = await daftar(app, { coupon: "POTONG25", program: "penawaran-2-vibe-coding-bonus-aplikasi-gezy" });
     expect(b.res.status).toBe(302);
-    enrollment = enrollmentOf(db, "level-2-ngobrol-jadi-aplikasi");
+    enrollment = enrollmentOf(db, "penawaran-2-vibe-coding-bonus-aplikasi-gezy");
     expect(enrollment.discount_amount).toBe(25000);
-    expect(enrollment.final_price).toBe(174000);
+    expect(enrollment.final_price).toBe(374000);
 
     // Potongan tidak membuat harga negatif.
     await buatKupon(app, admin, { code: "GRATIS", kind: "nominal", value: "999999" });
@@ -492,13 +491,21 @@ describe("Fase 3 — kupon promo", () => {
     // CSV menampilkan kupon dan harga final.
     const csv = await (await get(app, "/admin/peserta.csv", admin.cookie)).text();
     expect(csv).toContain("HEMAT10");
-    expect(csv).toContain("67500");
+    expect(csv).toContain("179100");
   });
 
   test("kupon tidak valid: scope, kedaluwarsa, kuota, nonaktif, tidak ditemukan, mentoring", async () => {
     const { app, db } = makeApp();
+    const { draft } = getContent(db);
+    draft.programs.push({
+      ...draft.programs[0]!, slug: "mentoring-proyek", kind: "mentoring",
+      name: "Mentoring Proyek / In-house", price: null, compareAtPrice: null,
+      order: 99, highlight: false, bonusEligible: false,
+    });
+    saveDraft(db, draft);
+    publishDraft(db);
     const admin = await loginAdmin(app);
-    await buatKupon(app, admin, { code: "KHUSUSL2", program_slug: "level-2-ngobrol-jadi-aplikasi" });
+    await buatKupon(app, admin, { code: "KHUSUSL2", program_slug: "penawaran-2-vibe-coding-bonus-aplikasi-gezy" });
     await buatKupon(app, admin, { code: "LEWAT", expires_at: "2020-01-01" });
     await buatKupon(app, admin, { code: "SATU", quota: "1" });
     await buatKupon(app, admin, { code: "MATI" });
@@ -550,7 +557,7 @@ describe("Fase 3 — kupon promo", () => {
     await postForm(app, "/admin/kupon/hapus",
       { csrf: admin.csrf, coupon_id: String(kupon.id) }, admin.cookie);
     expect(enrollmentOf(db).coupon_code).toBe("PROMO");
-    expect(enrollmentOf(db).final_price).toBe(67500);
+    expect(enrollmentOf(db).final_price).toBe(179100);
 
     const page = await (await get(app, "/admin/kupon", admin.cookie)).text();
     expect(page).toContain("Buat Kupon Baru");
@@ -569,7 +576,7 @@ describe("Fase 3 — pengingat belum bayar", () => {
     const page = await (await get(app, "/admin/peserta", admin.cookie)).text();
     expect(page).toContain("Kirim Pengingat via WA");
     expect(page).toContain(`https://wa.me/62${peserta.wa.slice(1)}?text=`);
-    expect(decodeURIComponent(page)).toContain("Rp75.000");
+    expect(decodeURIComponent(page)).toContain("Rp199.000");
     expect(page).toContain("Tandai Sudah Diingatkan");
 
     const enrollment = enrollmentOf(db);
@@ -596,7 +603,7 @@ describe("Fase 3 — migrasi database lama", () => {
       ).run("Peserta Lama", "6281200000001", "hash", new Date().toISOString());
       db1.query(
         `INSERT INTO enrollments (user_id, program_slug, program_name, price, status, payment_status, created_at)
-         VALUES (1, 'level-1-kenal-mahir-muse', 'Level 1', 75000, 'awaiting_payment', 'unpaid', ?)`,
+         VALUES (1, 'penawaran-1-vibe-coding-aplikasi-web', 'Level 1', 75000, 'awaiting_payment', 'unpaid', ?)`,
       ).run(new Date().toISOString());
       // Simulasikan baris lama sebelum kolom Fase 3 terisi.
       db1.exec("UPDATE enrollments SET original_price = NULL, final_price = NULL");

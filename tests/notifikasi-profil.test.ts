@@ -52,7 +52,7 @@ async function daftarPeserta(app: App, wa = "08127654329") {
   const res = await postForm(app, "/daftar", {
     nama: "Peserta Contoh Fiktif",
     wa,
-    program: "level-1-kenal-mahir-muse",
+    program: "penawaran-1-vibe-coding-aplikasi-web",
     password: "password-contoh-123",
     password_confirm: "password-contoh-123",
   });
@@ -75,7 +75,7 @@ async function notifikasi(app: App, cookie: string) {
   };
 }
 
-describe("notifikasi lonceng (0.9.2)", () => {
+describe("notifikasi lonceng (0.9.3)", () => {
   test("pendaftar baru menotifikasi admin; lunas + akses LMS menotifikasi peserta; baca & tandai semua", async () => {
     const { app } = makeApp();
     const userCookie = await daftarPeserta(app);
@@ -142,7 +142,7 @@ describe("notifikasi lonceng (0.9.2)", () => {
   });
 });
 
-describe("profil peserta (0.9.2)", () => {
+describe("profil peserta (0.9.3)", () => {
   test("ubah nama, unggah/ganti/hapus foto, avatar header, akses foto terbatas", async () => {
     const { app } = makeApp();
     const userCookie = await daftarPeserta(app);
@@ -206,7 +206,7 @@ describe("profil peserta (0.9.2)", () => {
   });
 });
 
-describe("shell peserta (0.9.2)", () => {
+describe("shell peserta (0.9.3)", () => {
   test("dashboard/profil/ajak-teman pakai sidebar + footer fixed; landing tidak", async () => {
     const { app } = makeApp();
     const userCookie = await daftarPeserta(app);
@@ -222,7 +222,7 @@ describe("shell peserta (0.9.2)", () => {
       expect(html).toContain("Keluar");
       expect(html).toContain('class="user-footer"');
       expect(html).toContain("© 2026 GezyTech App · Dikembangkan oleh PakGun");
-      expect(html).toContain("Versi 0.9.2");
+      expect(html).toContain("Versi 0.9.3");
       expect(html).toContain(`is-active`);
       void active;
     }

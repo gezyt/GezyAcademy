@@ -14,7 +14,7 @@ describe("Penyedia login LMS pelatihan", () => {
     const app = createApp({ db, adminPassword: "admin-test", publicDir: `${import.meta.dir}/../public` });
     const hash = await Bun.password.hash("password-peserta");
     const user = createUser(db, { nama: "Peserta Uji", waNormalized: "6281234567890", passwordHash: hash });
-    const enr = createEnrollment(db, { userId: user.id, programSlug: "level-1-kenal-mahir-muse", programName: "Level 1", price: 75000 });
+    const enr = createEnrollment(db, { userId: user.id, programSlug: "penawaran-1-vibe-coding-aplikasi-web", programName: "Level 1", price: 75000 });
     setEnrollmentPaid(db, enr.id, true);
 
     const login = await app.handle(new Request("http://localhost/masuk", {
@@ -47,7 +47,7 @@ describe("Penyedia login LMS pelatihan", () => {
       { headers: { authorization: `Bearer ${tokens.access_token}` } }));
     const claims = await info.json() as { roles: string[]; programs: string[] };
     expect(claims.roles).toEqual(["student"]);
-    expect(claims.programs).toContain("level-1-kenal-mahir-muse");
+    expect(claims.programs).toContain("penawaran-1-vibe-coding-aplikasi-web");
 
     const dir = await app.handle(new Request("http://localhost/api/lms/directory",
       { headers: { authorization: `Bearer ${SECRET}` } }));
@@ -64,7 +64,7 @@ describe("Akses LMS per peserta (0.7.0)", () => {
     const app = createApp({ db, adminPassword: "admin-test", publicDir: `${import.meta.dir}/../public` });
     const hash = await Bun.password.hash("password-peserta");
     const user = createUser(db, { nama: "Peserta Dilarang", waNormalized: "628999888777", passwordHash: hash });
-    const enr = createEnrollment(db, { userId: user.id, programSlug: "level-1-kenal-mahir-muse", programName: "Level 1", price: 75000 });
+    const enr = createEnrollment(db, { userId: user.id, programSlug: "penawaran-1-vibe-coding-aplikasi-web", programName: "Level 1", price: 75000 });
     setEnrollmentPaid(db, enr.id, true);
     db.query("UPDATE users SET lms_access=0 WHERE id=?").run(user.id);
     const login = await app.handle(new Request("http://localhost/masuk", {
@@ -91,7 +91,7 @@ describe("Penghubung LMS dari database (0.8.0)", () => {
     const app = createApp({ db, adminPassword: "admin-test", publicDir: `${import.meta.dir}/../public` });
     const hash = await Bun.password.hash("password-peserta");
     const user = createUser(db, { nama: "Peserta DB", waNormalized: "628111222333", passwordHash: hash });
-    const enr = createEnrollment(db, { userId: user.id, programSlug: "level-1-kenal-mahir-muse", programName: "Level 1", price: 75000 });
+    const enr = createEnrollment(db, { userId: user.id, programSlug: "penawaran-1-vibe-coding-aplikasi-web", programName: "Level 1", price: 75000 });
     setEnrollmentPaid(db, enr.id, true);
     const login = await app.handle(new Request("http://localhost/masuk", {
       method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },

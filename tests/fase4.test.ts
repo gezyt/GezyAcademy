@@ -3,7 +3,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "../src/app";
-import { getContent, openDb } from "../src/db";
+import { getContent, openDb, publishDraft, saveDraft } from "../src/db";
 import { pointBalance, referralStats } from "../src/referral";
 import { getUserById } from "../src/users";
 
@@ -65,7 +65,7 @@ async function daftar(app: App, overrides: Record<string, string> = {}, cookie?:
     "/daftar",
     {
       nama: "Peserta Contoh Fiktif",
-      program: "level-1-kenal-mahir-muse",
+      program: "penawaran-1-vibe-coding-aplikasi-web",
       password: "password-contoh-123",
       password_confirm: "password-contoh-123",
       ...overrides,
@@ -146,7 +146,7 @@ describe("Fase 4 — kode, halaman ajak teman, atribusi", () => {
     expect(html).toContain("data-copy-target");
     // Teks promosi seed: placeholder sudah diganti nama + tautan peserta.
     expect(html).toContain("Halo, saya Pengajak Fiktif.");
-    expect(html).toContain("belajar memanfaatkan Muse");
+    expect(html).toContain("vibe-coding membuat aplikasi berbasis web");
     expect(html).not.toContain("{tautan}");
     expect(html).not.toContain("{nama}");
     // Dashboard punya menu/saldo referral.
@@ -204,21 +204,21 @@ describe("Fase 4 — poin reward", () => {
     const a = await daftar(app);
     const userA = userByWa(db, a.wa);
     const b = await daftar(app, {
-      program: "paket-lengkap-3-level",
+      program: "penawaran-2-vibe-coding-bonus-aplikasi-gezy",
       referral_code: userA.referral_code,
       coupon: "HEMAT10",
     });
     const userB = userByWa(db, b.wa);
     const enrollmentB = enrollmentTerbaru(db, userB.id);
-    expect(enrollmentB.final_price).toBe(449100); // 499.000 - 10%
+    expect(enrollmentB.final_price).toBe(359100); // 399.000 - 10%
     expect(pointBalance(db, userA.id)).toBe(0); // belum lunas, belum ada poin
 
     await tandaiLunas(app, admin, enrollmentB.id);
-    expect(pointBalance(db, userA.id)).toBe(44910); // 10% dari 449.100
+    expect(pointBalance(db, userA.id)).toBe(35910); // 10% dari 449.100
 
     // Tandai lunas berulang tidak dobel.
     await tandaiLunas(app, admin, enrollmentB.id);
-    expect(pointBalance(db, userA.id)).toBe(44910);
+    expect(pointBalance(db, userA.id)).toBe(35910);
     expect(
       (db.query("SELECT COUNT(*) AS n FROM referral_rewards WHERE status = 'active'").get() as { n: number }).n,
     ).toBe(1);
@@ -227,11 +227,11 @@ describe("Fase 4 — poin reward", () => {
     await tandaiLunas(app, admin, enrollmentB.id, false);
     expect(pointBalance(db, userA.id)).toBe(0);
     const stats = referralStats(db, getUserById(db, userA.id)!);
-    expect(stats.history.some((tx) => tx.kind === "cancel" && tx.amount === -44910)).toBe(true);
+    expect(stats.history.some((tx) => tx.kind === "cancel" && tx.amount === -35910)).toBe(true);
 
     // Lunas lagi: poin masuk lagi sekali.
     await tandaiLunas(app, admin, enrollmentB.id);
-    expect(pointBalance(db, userA.id)).toBe(44910);
+    expect(pointBalance(db, userA.id)).toBe(35910);
   });
 
   test("kode sendiri ditolak; tambah program tidak mengubah perekrut; reward program berikutnya", async () => {
@@ -246,7 +246,7 @@ describe("Fase 4 — poin reward", () => {
     const self = await postForm(
       app,
       "/daftar",
-      { csrf: csrfB, program: "level-2-ngobrol-jadi-aplikasi", referral_code: userB.referral_code },
+      { csrf: csrfB, program: "penawaran-2-vibe-coding-bonus-aplikasi-gezy", referral_code: userB.referral_code },
       b.cookie,
     );
     expect(self.status).toBe(400);
@@ -255,42 +255,50 @@ describe("Fase 4 — poin reward", () => {
     const tambah = await postForm(
       app,
       "/daftar",
-      { csrf: csrfB, program: "level-2-ngobrol-jadi-aplikasi", referral_code: userA.referral_code },
+      { csrf: csrfB, program: "penawaran-2-vibe-coding-bonus-aplikasi-gezy", referral_code: userA.referral_code },
       b.cookie,
     );
     expect(tambah.status).toBe(302);
     expect(userByWa(db, b.wa).referred_by).toBe(userA.id);
 
-    const enrollmentL2 = enrollmentTerbaru(db, userB.id);
-    await tandaiLunas(app, admin, enrollmentL2.id);
-    expect(pointBalance(db, userA.id)).toBe(19900); // 10% Level 2
+    const enrollmentBaru = enrollmentTerbaru(db, userB.id);
+    await tandaiLunas(app, admin, enrollmentBaru.id);
+    expect(pointBalance(db, userA.id)).toBe(39900); // 10% Penawaran 2
   });
 });
 
 describe("Fase 4 — penukaran poin", () => {
   test("minimal, maksimal 50%, saldo kurang, mentoring, snapshot, refund hapus enrollment", async () => {
     const { app, db } = makeApp();
+    const { draft } = getContent(db);
+    draft.programs.push(
+      { ...draft.programs[0]!, slug: "program-uji", name: "Program Uji", order: 98, highlight: false },
+      { ...draft.programs[0]!, slug: "mentoring-proyek", kind: "mentoring", name: "Mentoring Proyek / In-house",
+        price: null, compareAtPrice: null, order: 99, highlight: false, bonusEligible: false },
+    );
+    saveDraft(db, draft);
+    publishDraft(db);
     const admin = await loginAdmin(app);
     const a = await daftar(app);
     const userA = userByWa(db, a.wa);
-    const b = await daftar(app, { program: "paket-lengkap-3-level", referral_code: userA.referral_code });
+    const b = await daftar(app, { program: "penawaran-2-vibe-coding-bonus-aplikasi-gezy", referral_code: userA.referral_code });
     await tandaiLunas(app, admin, enrollmentTerbaru(db, userByWa(db, b.wa).id).id);
-    expect(pointBalance(db, userA.id)).toBe(49900);
+    expect(pointBalance(db, userA.id)).toBe(39900);
 
     const csrfA = await csrfDari(app, "/dashboard", a.cookie);
     const coba = (fields: Record<string, string>) =>
-      postForm(app, "/daftar", { csrf: csrfA, program: "level-2-ngobrol-jadi-aplikasi", ...fields }, a.cookie);
+      postForm(app, "/daftar", { csrf: csrfA, program: "penawaran-2-vibe-coding-bonus-aplikasi-gezy", ...fields }, a.cookie);
 
     const diBawahMin = await coba({ points: "10000" });
     expect(diBawahMin.status).toBe(400);
     expect(await diBawahMin.text()).toContain("minimal penukaran");
 
-    const diAtasMaks = await coba({ points: "49900" }); // maks 50% dari 199.000 = 99.500, saldo cukup sebenarnya
-    // 49.900 <= 99.500 jadi sah; pakai skenario maks lewat saldo tambahan admin di bawah.
+    const diAtasMaks = await coba({ points: "39900" }); // maks 50% dari 399.000 = 199.500, saldo cukup sebenarnya
+    // 39.900 <= 199.500 jadi sah; pakai skenario maks lewat saldo tambahan admin di bawah.
     expect(diAtasMaks.status).toBe(302);
     const enrollmentA = enrollmentTerbaru(db, userA.id);
-    expect(enrollmentA.points_used).toBe(49900);
-    expect(enrollmentA.final_price).toBe(199000 - 49900);
+    expect(enrollmentA.points_used).toBe(39900);
+    expect(enrollmentA.final_price).toBe(399000 - 39900);
     expect(pointBalance(db, userA.id)).toBe(0);
 
     // Saldo habis: memakai poin lagi ditolak.
@@ -298,7 +306,7 @@ describe("Fase 4 — penukaran poin", () => {
     const saldoKurang = await postForm(
       app,
       "/daftar",
-      { csrf: csrfA2, program: "level-3-bangun-ekosistem", points: "25000" },
+      { csrf: csrfA2, program: "program-uji", points: "25000" },
       a.cookie,
     );
     expect(saldoKurang.status).toBe(400);
@@ -318,7 +326,7 @@ describe("Fase 4 — penukaran poin", () => {
     const terlaluBanyak = await postForm(
       app,
       "/daftar",
-      { csrf: csrfA3, program: "level-3-bangun-ekosistem", points: "250000" },
+      { csrf: csrfA3, program: "program-uji", points: "250000" },
       a.cookie,
     );
     expect(terlaluBanyak.status).toBe(400);
@@ -341,7 +349,7 @@ describe("Fase 4 — penukaran poin", () => {
       admin.cookie,
     );
     expect(hapus.status).toBe(302);
-    expect(pointBalance(db, userA.id)).toBe(300000 + 49900);
+    expect(pointBalance(db, userA.id)).toBe(300000 + 39900);
     expect(getUserById(db, userA.id)).not.toBeNull();
   });
 });
@@ -393,10 +401,10 @@ describe("Fase 4 — admin referral dan teks promosi", () => {
     expect(html).toContain(`http://localhost/r/${userA.referral_code}`);
     expect(html).not.toContain("{nama}");
 
-    // Persen baru berlaku untuk reward berikutnya: L1 75.000 -> 20% = 15.000.
+    // Persen baru berlaku untuk reward berikutnya: Penawaran 1 199.000 -> 20% = 39.800.
     const b = await daftar(app, { referral_code: userA.referral_code });
     await tandaiLunas(app, admin, enrollmentTerbaru(db, userByWa(db, b.wa).id).id);
-    expect(pointBalance(db, userA.id)).toBe(15000);
+    expect(pointBalance(db, userA.id)).toBe(39800);
   });
 
   test("laporan admin, batalkan reward, penyesuaian poin tercatat", async () => {
@@ -407,13 +415,13 @@ describe("Fase 4 — admin referral dan teks promosi", () => {
     await get(app, `/r/${userA.referral_code}`);
     const b = await daftar(app, { referral_code: userA.referral_code });
     await tandaiLunas(app, admin, enrollmentTerbaru(db, userByWa(db, b.wa).id).id);
-    expect(pointBalance(db, userA.id)).toBe(7500);
+    expect(pointBalance(db, userA.id)).toBe(19900);
 
     const laporan = await (await get(app, "/admin/referral", admin.cookie)).text();
     expect(laporan).toContain("Perekrut Teratas");
     expect(laporan).toContain("Pengajak Fiktif");
     expect(laporan).toContain("Reward Terbaru");
-    expect(laporan).toContain("Rp7.500");
+    expect(laporan).toContain("Rp19.900");
 
     const reward = db.query("SELECT * FROM referral_rewards WHERE status = 'active'").get() as { id: number };
     const batal = await postForm(

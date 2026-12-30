@@ -35,7 +35,7 @@ describe("tombol mata kata sandi", () => {
     expect(admin).toContain('aria-label="Lihat kata sandi"');
     expect(admin).toContain('aria-pressed="false"');
     expect(admin).toContain('type="button" class="password-toggle"');
-    expect(admin).toContain('<script src="/app.js?v=0.9.2" defer></script>');
+    expect(admin).toContain('<script src="/app.js?v=0.9.3" defer></script>');
 
     expect(toggleCount(await (await get(app, "/masuk")).text())).toBe(1);
     expect(toggleCount(await (await get(app, "/daftar")).text())).toBe(2);
@@ -46,7 +46,7 @@ describe("tombol mata kata sandi", () => {
     const daftar = await postForm(app, "/daftar", {
       nama: "Peserta Contoh Fiktif",
       wa: "08127654329",
-      program: "level-1-kenal-mahir-muse",
+      program: "penawaran-1-vibe-coding-aplikasi-web",
       password: "password-contoh-123",
       password_confirm: "password-contoh-123",
     });

@@ -58,7 +58,7 @@ describe("Gezy Academy Fase 1", () => {
     expect(res.status).toBe(200);
     const json = (await res.json()) as { status: string; version: string };
     expect(json.status).toBe("ok");
-    expect(json.version).toBe("0.9.2");
+    expect(json.version).toBe("0.9.3");
   });
 
   test("landing menampilkan penawaran, harga, dan disclaimer", async () => {
@@ -68,11 +68,12 @@ describe("Gezy Academy Fase 1", () => {
     const html = await res.text();
     expect(html).toContain("Gezy");
     expect(html).toContain("Dari Ngobrol, Jadi Aplikasi.");
-    expect(html).toContain("Rp75.000");
+    expect(html).toContain("Penawaran 1");
     expect(html).toContain("Rp199.000");
+    expect(html).toContain("Penawaran 2");
     expect(html).toContain("Rp399.000");
-    expect(html).toContain("Rp499.000");
-    expect(html).toContain("Hemat Rp174.000");
+    expect(html).not.toContain("Rp499.000");
+    expect(html).not.toContain("Paket Lengkap");
     expect(html).toContain("bukan program resmi Meta");
     expect(html).not.toContain("puluhan");
     // Nomor WA admin belum diisi: tombol WA tidak boleh muncul.
@@ -91,11 +92,11 @@ describe("Gezy Academy Fase 1", () => {
 
   test("halaman daftar menampilkan formulir peserta", async () => {
     const { app } = makeApp();
-    const res = await get(app, "/daftar?level=level-2-ngobrol-jadi-aplikasi");
+    const res = await get(app, "/daftar?level=penawaran-2-vibe-coding-bonus-aplikasi-gezy");
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain("Level 2");
-    expect(html).toContain("Rp199.000");
+    expect(html).toContain("Penawaran 2");
+    expect(html).toContain("Rp399.000");
     expect(html).toContain("Nomor WhatsApp (menjadi username)");
     expect(html).toContain("Daftar dan Langsung Masuk");
     expect(html).not.toContain("wa.me");
@@ -126,13 +127,13 @@ describe("Gezy Academy Fase 1", () => {
     const save = await postForm(
       app,
       "/admin/simpan",
-      { csrf, prog_0_slug: "level-1-kenal-mahir-muse", prog_0_price: "80000" },
+      { csrf, prog_0_slug: "penawaran-1-vibe-coding-aplikasi-web", prog_0_price: "80000" },
       cookie,
     );
     expect(save.status).toBe(302);
 
     const landingBefore = await (await get(app, "/")).text();
-    expect(landingBefore).toContain("Rp75.000");
+    expect(landingBefore).toContain("Rp199.000");
     expect(landingBefore).not.toContain("Rp80.000");
 
     // Pratinjau tanpa login tetap versi terbit.
@@ -195,7 +196,7 @@ import { publishDraft } from "../src/db";
 const PESERTA = {
   nama: "Peserta Contoh Fiktif",
   wa: "08127654329",
-  program: "level-1-kenal-mahir-muse",
+  program: "penawaran-1-vibe-coding-aplikasi-web",
   password: "password-contoh-123",
   password_confirm: "password-contoh-123",
 };
@@ -249,8 +250,8 @@ describe("Gezy Academy Fase 2 — peserta", () => {
     const html = await dash.text();
     expect(html).toContain("Halo, Peserta Contoh Fiktif");
     expect(html).toContain("08127654329");
-    expect(html).toContain("Level 1");
-    expect(html).toContain("Rp75.000");
+    expect(html).toContain("Penawaran 1");
+    expect(html).toContain("Rp199.000");
     expect(html).toContain("Menunggu pembayaran");
     expect(html).not.toContain("password-contoh-123");
 
@@ -313,7 +314,7 @@ describe("Gezy Academy Fase 2 — peserta", () => {
     const tambah = await postForm(
       app,
       "/daftar",
-      { csrf, program: "level-2-ngobrol-jadi-aplikasi" },
+      { csrf, program: "penawaran-2-vibe-coding-bonus-aplikasi-gezy" },
       cookie,
     );
     expect(tambah.status).toBe(302);
@@ -321,7 +322,7 @@ describe("Gezy Academy Fase 2 — peserta", () => {
     const ganda = await postForm(
       app,
       "/daftar",
-      { csrf, program: "level-2-ngobrol-jadi-aplikasi" },
+      { csrf, program: "penawaran-2-vibe-coding-bonus-aplikasi-gezy" },
       cookie,
     );
     expect(ganda.status).toBe(400);
@@ -332,8 +333,8 @@ describe("Gezy Academy Fase 2 — peserta", () => {
       price: number;
     }[];
     expect(rows).toEqual([
-      { program_slug: "level-1-kenal-mahir-muse", price: 75000 },
-      { program_slug: "level-2-ngobrol-jadi-aplikasi", price: 199000 },
+      { program_slug: "penawaran-1-vibe-coding-aplikasi-web", price: 199000 },
+      { program_slug: "penawaran-2-vibe-coding-bonus-aplikasi-gezy", price: 399000 },
     ]);
   });
 
@@ -355,7 +356,7 @@ describe("Gezy Academy Fase 2 — peserta", () => {
     const tutup = await daftarPeserta(app, {
       wa: "081300000002",
       nama: "Peserta Ketiga",
-      program: "level-2-ngobrol-jadi-aplikasi",
+      program: "penawaran-2-vibe-coding-bonus-aplikasi-gezy",
     });
     expect(tutup.status).toBe(400);
     expect(await tutup.text()).toContain("sedang ditutup");
@@ -370,18 +371,26 @@ describe("Gezy Academy Fase 2 — peserta", () => {
     await postForm(
       app,
       "/admin/simpan",
-      { csrf, prog_0_slug: "level-1-kenal-mahir-muse", prog_0_price: "99000" },
+      { csrf, prog_0_slug: "penawaran-1-vibe-coding-aplikasi-web", prog_0_price: "99000" },
       adminCookie,
     );
     await postForm(app, "/admin/terbitkan", { csrf }, adminCookie);
 
     const html = await (await get(app, "/dashboard", cookie)).text();
-    expect(html).toContain("Rp75.000");
+    expect(html).toContain("Rp199.000");
     expect(html).not.toContain("Rp99.000");
   });
 
   test("mentoring konsultasi: daftar bisa, tidak tampil Rp0", async () => {
-    const { app } = makeApp();
+    const { app, db } = makeApp();
+    const { draft } = getContent(db);
+    draft.programs.push({
+      ...draft.programs[0]!, slug: "mentoring-proyek", kind: "mentoring",
+      name: "Mentoring Proyek / In-house", price: null, compareAtPrice: null,
+      order: 99, highlight: false, bonusEligible: false,
+    });
+    saveDraft(db, draft);
+    publishDraft(db);
     const res = await daftarPeserta(app, { program: "mentoring-proyek" });
     expect(res.status).toBe(302);
     const cookie = cookieOf(res, "gezy_user_session");
@@ -466,7 +475,7 @@ describe("Gezy Academy Fase 2 — admin peserta", () => {
     const res = await postForm(
       app,
       "/admin/simpan",
-      { csrf, prog_0_slug: "level-1-kenal-mahir-muse", prog_0_class_link: "javascript:alert(1)" },
+      { csrf, prog_0_slug: "penawaran-1-vibe-coding-aplikasi-web", prog_0_class_link: "javascript:alert(1)" },
       cookie,
     );
     expect(res.status).toBe(400);

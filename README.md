@@ -102,13 +102,12 @@ gezy-academy/
     └── fase4.test.ts     # tes Fase 4 referral (bun test)
 ```
 
-## Harga batch perdana (isi awal, bisa diubah admin)
+## Penawaran (isi awal, bisa diubah admin)
 
-- Level 1 — Kenal & Mahir Muse: Rp75.000
-- Level 2 — Ngobrol Jadi Aplikasi: Rp199.000
-- Level 3 — Bangun Ekosistem: Rp399.000 + bonus pilih 1 aplikasi Gezy siap pakai/siap oprek dari katalog
-- Paket Lengkap 3 Level: Rp499.000 (hemat Rp174.000, bonus tetap dapat)
-- Mentoring Proyek / In-house: konsultasi
+- Penawaran 1 — Vibe-Coding Membuat Aplikasi Berbasis Web: Rp199.000
+- Penawaran 2 — sama dengan Penawaran 1 + bonus pilih 1 aplikasi Gezy siap pakai/siap oprek dari katalog: Rp399.000
+
+Program berstatus "Belum dibuka" di admin tidak tampil di halaman publik dan pilihan daftar, tetapi tetap ada di panel admin dan bisa diaktifkan lagi.
 
 ## Catatan fase berikutnya
 

@@ -1,7 +1,7 @@
 import {
   formatRupiah,
   sortedFaqs,
-  sortedPrograms,
+  publicPrograms,
   visibleBonus,
   type Program,
   type SiteContent,
@@ -53,7 +53,7 @@ ${wave("bg-wave-3", 245, 50)}
 // supaya tidak berkedip.
 export function themeInitScript(): string {
   // Berkas terpisah, bukan inline: CSP script-src 'self' memblokir inline.
-  return `<script src="/theme-init.js?v=0.9.2"></script>`;
+  return `<script src="/theme-init.js?v=0.9.3"></script>`;
 }
 
 export function themeToggleButton(): string {
@@ -70,13 +70,13 @@ export function layout(title: string, body: string, opts: { preview?: boolean } 
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.9.2">
+<link rel="stylesheet" href="/styles.css?v=0.9.3">
 </head>
 <body>
 ${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js?v=0.9.2" defer></script>
+<script src="/app.js?v=0.9.3" defer></script>
 </body>
 </html>`;
 }
@@ -125,7 +125,7 @@ export function header(
     <span class="brand-text">Gezy<em>Academy</em></span>
   </a>
   <nav class="site-nav" aria-label="Navigasi utama">
-    <a href="/#level">Level</a>
+    <a href="/#level">Penawaran</a>
     <a href="/#bonus">Bonus Aplikasi</a>
     <a href="/#cara-belajar">Cara Belajar</a>
     <a href="/#faq">FAQ</a>
@@ -157,7 +157,7 @@ export function participantSidebar(active: string, csrf: string): string {
 }
 
 export function participantFooter(): string {
-  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.2</p></footer>`;
+  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.3</p></footer>`;
 }
 
 export function footer(content: SiteContent): string {
@@ -170,14 +170,14 @@ export function footer(content: SiteContent): string {
       <p class="footer-note">Gezy Academy adalah pelatihan independen dan bukan program resmi Meta. Muse adalah produk Meta; pelatihan ini mengajarkan pemanfaatannya berdasarkan pengalaman praktik mentor.</p>
     </div>
     <nav aria-label="Tautan footer">
-      <a href="/#level">Level &amp; Harga</a>
+      <a href="/#level">Penawaran &amp; Harga</a>
       <a href="/#bonus">Katalog Bonus</a>
       <a href="/#faq">FAQ</a>
       ${wa ? `<a href="${esc(wa)}" rel="noopener">Hubungi Admin via WhatsApp</a>` : ""}
       <a href="/admin">Panel Admin</a>
     </nav>
   </div>
-  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.2</p></div>
+  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.3</p></div>
 </footer>`;
 }
 
@@ -191,7 +191,7 @@ function programButton(content: SiteContent, program: Program): string {
   if (program.status === "nonaktif") {
     return `<span class="btn btn-disabled" aria-disabled="true">Belum Dibuka</span>`;
   }
-  const label = program.kind === "mentoring" ? "Konsultasi Dulu" : "Pilih Level Ini";
+  const label = program.kind === "mentoring" ? "Konsultasi Dulu" : "Pilih Penawaran Ini";
   return `<a class="btn ${program.highlight ? "btn-primary" : "btn-ghost"}" href="/daftar?level=${encodeURIComponent(program.slug)}">${label}</a>`;
 }
 
@@ -235,7 +235,7 @@ export function renderLanding(
   content: SiteContent,
   opts: { preview?: boolean; loggedIn?: boolean; user?: HeaderUser | null } = {},
 ): string {
-  const programs = sortedPrograms(content);
+  const programs = publicPrograms(content);
   const mainPrograms = programs.filter((p) => p.kind !== "mentoring");
   const mentoring = programs.find((p) => p.kind === "mentoring");
   const bonus = visibleBonus(content);
@@ -266,8 +266,8 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
           ${cheapest ? `<li>Mulai ${esc(formatRupiah(cheapest.price))}</li>` : ""}
         </ul>
       </div>
-      <aside class="hero-panel glass" aria-label="Pilih level pelatihan">
-        <h2>Mulai dari level mana?</h2>
+      <aside class="hero-panel glass" aria-label="Pilih penawaran pelatihan">
+        <h2>Pilih penawaran Anda</h2>
         <p class="hero-panel-note">Pilih jalur yang paling dekat dengan kebutuhan Anda.</p>
         <div class="hero-levels">
           ${programs
@@ -279,7 +279,7 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
             )
             .join("")}
         </div>
-        <p class="hero-panel-note">Level 3 dan Paket Lengkap mendapat bonus pilih 1 aplikasi Gezy siap pakai dan siap oprek.</p>
+        <p class="hero-panel-note">Penawaran 2 mendapat bonus pilih 1 aplikasi Gezy siap pakai dan siap oprek.</p>
         ${wa ? `<a class="btn btn-wa" href="${esc(wa)}" rel="noopener">Tanya Admin via WhatsApp</a>` : ""}
       </aside>
     </div>
@@ -295,16 +295,16 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
             <li>Pekerjaan administrasi dan dokumen menyita waktu setiap hari.</li>
             <li>Sudah dengar AI, tapi bingung mulai dari mana dan takut salah.</li>
             <li>Punya ide aplikasi untuk sekolah atau usaha, tapi tidak bisa pemrograman.</li>
-            <li>Aplikasi yang ada berdiri sendiri-sendiri, data harus diisi berulang kali.</li>
+            <li>Punya kebutuhan aplikasi, tapi tidak tahu alat, akun, dan cara memasangnya sampai online.</li>
           </ul>
         </article>
         <article class="glass info-card">
           <h3>Setelah ikut Gezy Academy</h3>
           <ul class="check-list">
-            <li>Muse menjadi asisten kerja yang memahami konteks Anda.</li>
-            <li>Dokumen, laporan, dan spreadsheet selesai jauh lebih cepat.</li>
+            <li>Anda jadi mandornya: memberi perintah yang baik dan memeriksa hasil AI.</li>
+            <li>GitHub, Cloudflare, domain, dan VPS tidak lagi terasa asing.</li>
             <li>Anda membangun aplikasi web sendiri sampai online.</li>
-            <li>Aplikasi terhubung menjadi ekosistem dengan login terpusat.</li>
+            <li>Aplikasi terpasang rapi di VPS dengan Nginx dan PM2, siap dipakai.</li>
           </ul>
         </article>
       </div>
@@ -323,8 +323,8 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
 
   <section class="section" id="level">
     <div class="section-inner">
-      <h2>Pilih level Anda</h2>
-      <p class="section-lead">Harga batch perdana. Setiap level belajar online/live dan ada praktik dari masalah nyata peserta.</p>
+      <h2>Pilih penawaran Anda</h2>
+      <p class="section-lead">Dua penawaran saja. Belajar online/live dan praktik dari masalah nyata peserta sampai aplikasi online.</p>
       <div class="program-grid">
         ${mainPrograms.map((p) => programCard(content, p)).join("")}
       </div>
@@ -345,7 +345,7 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
 
   <section class="section" id="bonus">
     <div class="section-inner">
-      <h2>Bonus aplikasi Gezy untuk Level 3 &amp; Paket Lengkap</h2>
+      <h2>Bonus aplikasi Gezy untuk Penawaran 2</h2>
       <p class="section-lead">Peserta boleh memilih 1 aplikasi dari katalog bonus untuk dipakai dan dioprek. Katalog dapat berubah mengikuti kesiapan aplikasi.</p>
       <div class="bonus-grid">
         ${bonus
@@ -376,7 +376,7 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
       <div class="steps-grid">
         <article class="glass step-card"><span class="step-number">1</span><h3>Live bersama mentor</h3><p>Sesi online/live lewat Google Meet atau Zoom. Anda bisa bertanya dan menunjukkan pekerjaan Anda langsung.</p></article>
         <article class="glass step-card"><span class="step-number">2</span><h3>Materi &amp; tugas di LMS</h3><p>Materi, tugas, dan pengumuman tersimpan rapi di LMS, bisa dibuka kembali kapan saja.</p></article>
-        <article class="glass step-card"><span class="step-number">3</span><h3>Praktik dari masalah nyata</h3><p>Setiap level diakhiri hasil nyata: pekerjaan selesai, aplikasi online, sampai rancangan ekosistem.</p></article>
+        <article class="glass step-card"><span class="step-number">3</span><h3>Praktik dari masalah nyata</h3><p>Diakhiri hasil nyata: aplikasi web Anda online dan bisa dibuka orang lain.</p></article>
       </div>
     </div>
   </section>
@@ -410,7 +410,7 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
     <div class="section-inner">
       <article class="glass cta-card">
         <h2>Siap mulai dari ngobrol, jadi aplikasi?</h2>
-        <p>Pilih level yang sesuai, atau ambil Paket Lengkap dan hemat ${esc(formatRupiah(174000))} sekaligus mendapat bonus aplikasi Gezy.</p>
+        <p>Pilih Penawaran 1 untuk belajarnya, atau Penawaran 2 sekalian mendapat bonus 1 aplikasi Gezy siap pakai dan siap oprek.</p>
         <div class="hero-actions center">
           <a class="btn btn-primary btn-large" href="#level">${esc(content.hero.ctaText)}</a>
           ${wa ? `<a class="btn btn-wa btn-large" href="${esc(wa)}" rel="noopener">Tanya via WhatsApp</a>` : ""}

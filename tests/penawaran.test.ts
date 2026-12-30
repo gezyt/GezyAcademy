@@ -1,0 +1,186 @@
+import { describe, expect, test } from "bun:test";
+import { createApp } from "../src/app";
+import { getContent, openDb, publishDraft, saveDraft } from "../src/db";
+
+const ADMIN_PASSWORD = "kata-sandi-admin-uji";
+
+function makeApp() {
+  const db = openDb(":memory:");
+  const app = createApp({ db, adminPassword: ADMIN_PASSWORD, publicDir: `${import.meta.dir}/../public` });
+  return { db, app };
+}
+
+type App = ReturnType<typeof createApp>;
+
+async function get(app: App, path: string, cookie?: string) {
+  return app.handle(new Request(`http://localhost${path}`, { headers: cookie ? { cookie } : {} }));
+}
+
+async function postForm(app: App, path: string, fields: Record<string, string>, cookie?: string) {
+  return app.handle(
+    new Request(`http://localhost${path}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        ...(cookie ? { cookie } : {}),
+      },
+      body: new URLSearchParams(fields).toString(),
+    }),
+  );
+}
+
+async function loginAdmin(app: App): Promise<{ cookie: string; csrf: string }> {
+  const res = await postForm(app, "/admin/login", { password: ADMIN_PASSWORD });
+  expect(res.status).toBe(302);
+  const cookie = (res.headers.get("set-cookie") ?? "").split(";")[0]!;
+  const html = await (await get(app, "/admin", cookie)).text();
+  const csrf = html.match(/name="csrf" value="([^"]+)"/)?.[1] ?? "";
+  expect(csrf.length).toBeGreaterThan(10);
+  return { cookie, csrf };
+}
+
+describe("penawaran dua kartu + CRUD admin (0.9.3)", () => {
+  test("seed dua penawaran; program Belum dibuka tidak tampil publik tetapi tetap di admin", async () => {
+    const { app, db } = makeApp();
+    const landing = await (await get(app, "/")).text();
+    expect(landing).toContain("Penawaran 1 — Vibe-Coding Membuat Aplikasi Berbasis Web");
+    expect(landing).toContain("Rp199.000");
+    expect(landing).toContain("Penawaran 2 — Vibe-Coding Membuat Aplikasi Berbasis Web + Bonus 1 Aplikasi Gezy");
+    expect(landing).toContain("Rp399.000");
+    expect(landing).toContain("Bonus aplikasi Gezy untuk Penawaran 2");
+    expect(landing).not.toContain("Paket Lengkap");
+    expect(landing).not.toContain("Level 3");
+
+    // Program lama status Belum dibuka: hilang dari landing + pilihan daftar.
+    const { draft } = getContent(db);
+    draft.programs.push({
+      ...draft.programs[0]!,
+      slug: "level-1-kenal-mahir-muse",
+      name: "Level 1 — Kenal & Mahir Muse",
+      price: null,
+      status: "nonaktif",
+      order: 99,
+      highlight: false,
+    });
+    saveDraft(db, draft);
+    publishDraft(db);
+
+    const landingSesudah = await (await get(app, "/")).text();
+    expect(landingSesudah).not.toContain("Level 1 — Kenal");
+    expect(landingSesudah).toContain("Penawaran 1");
+    const daftar = await (await get(app, "/daftar?level=level-1-kenal-mahir-muse")).text();
+    expect(daftar).not.toContain("Level 1 — Kenal");
+    expect(daftar).toContain("Penawaran 1");
+
+    const admin = await loginAdmin(app);
+    const adminPage = await (await get(app, "/admin", admin.cookie)).text();
+    expect(adminPage).toContain("Level 1 — Kenal &amp; Mahir Muse");
+    expect(adminPage).toContain("Tambah kartu penawaran baru");
+  });
+
+  test("CRUD kartu: tambah, ubah urutan, hapus tanpa peserta dengan dua centang", async () => {
+    const { app, db } = makeApp();
+    const admin = await loginAdmin(app);
+
+    const tambah = await postForm(
+      app,
+      "/admin/simpan",
+      {
+        csrf: admin.csrf,
+        prog_new_name: "Penawaran Uji Baru",
+        prog_new_tagline: "Kartu hasil tambah admin",
+        prog_new_price: "123000",
+        prog_new_status: "aktif",
+        prog_new_order: "0",
+        prog_new_features: "Materi satu\nMateri dua",
+      },
+      admin.cookie,
+    );
+    expect(tambah.status).toBe(302);
+    await postForm(app, "/admin/terbitkan", { csrf: admin.csrf }, admin.cookie);
+
+    let landing = await (await get(app, "/")).text();
+    expect(landing).toContain("Penawaran Uji Baru");
+    expect(landing).toContain("Rp123.000");
+    // Urutan 0 tampil sebelum Penawaran 1.
+    expect(landing.indexOf("Penawaran Uji Baru")).toBeLessThan(landing.indexOf("Penawaran 1 —"));
+
+    // Ubah nama + harga kartu baru (indeks tampil: kartu baru = 0).
+    const ubah = await postForm(
+      app,
+      "/admin/simpan",
+      {
+        csrf: admin.csrf,
+        prog_0_slug: "penawaran-uji-baru",
+        prog_0_name: "Penawaran Uji Diubah",
+        prog_0_price: "124000",
+      },
+      admin.cookie,
+    );
+    expect(ubah.status).toBe(302);
+    await postForm(app, "/admin/terbitkan", { csrf: admin.csrf }, admin.cookie);
+    landing = await (await get(app, "/")).text();
+    expect(landing).toContain("Penawaran Uji Diubah");
+    expect(landing).toContain("Rp124.000");
+
+    // Hapus tanpa centang yakin ditolak berpesan jelas.
+    const tanpaYakin = await postForm(
+      app,
+      "/admin/simpan",
+      { csrf: admin.csrf, prog_0_slug: "penawaran-uji-baru", prog_0_delete: "1" },
+      admin.cookie,
+    );
+    expect(tanpaYakin.status).toBe(400);
+    expect(await tanpaYakin.text()).toContain("belum dikonfirmasi");
+
+    // Hapus dengan dua centang berhasil (belum ada peserta).
+    const hapus = await postForm(
+      app,
+      "/admin/simpan",
+      {
+        csrf: admin.csrf,
+        prog_0_slug: "penawaran-uji-baru",
+        prog_0_delete: "1",
+        prog_0_delete_confirm: "1",
+      },
+      admin.cookie,
+    );
+    expect(hapus.status).toBe(302);
+    await postForm(app, "/admin/terbitkan", { csrf: admin.csrf }, admin.cookie);
+    landing = await (await get(app, "/")).text();
+    expect(landing).not.toContain("Penawaran Uji Diubah");
+    expect(getContent(db).published.programs.some((p) => p.slug === "penawaran-uji-baru")).toBe(false);
+  });
+
+  test("kartu berpeserta tidak bisa dihapus: ditolak, sarankan Belum dibuka", async () => {
+    const { app, db } = makeApp();
+    const daftar = await postForm(app, "/daftar", {
+      nama: "Peserta Uji Fiktif",
+      wa: "081200009999",
+      program: "penawaran-1-vibe-coding-aplikasi-web",
+      password: "password-contoh-123",
+      password_confirm: "password-contoh-123",
+    });
+    expect(daftar.status).toBe(302);
+
+    const admin = await loginAdmin(app);
+    const hapus = await postForm(
+      app,
+      "/admin/simpan",
+      {
+        csrf: admin.csrf,
+        prog_0_slug: "penawaran-1-vibe-coding-aplikasi-web",
+        prog_0_delete: "1",
+        prog_0_delete_confirm: "1",
+      },
+      admin.cookie,
+    );
+    expect(hapus.status).toBe(400);
+    const html = await hapus.text();
+    expect(html).toContain("tidak bisa dihapus karena sudah ada peserta/pembayaran");
+    expect(html).toContain("Belum dibuka");
+    expect(
+      getContent(db).published.programs.some((p) => p.slug === "penawaran-1-vibe-coding-aplikasi-web"),
+    ).toBe(true);
+  });
+});

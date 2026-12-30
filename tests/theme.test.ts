@@ -13,7 +13,7 @@ async function get(app: ReturnType<typeof createApp>, path: string, cookie?: str
   return app.handle(new Request(`http://localhost${path}`, { headers: cookie ? { cookie } : {} }));
 }
 
-describe("tema gelap/terang (0.9.2)", () => {
+describe("tema gelap/terang (0.9.3)", () => {
   test("halaman publik, peserta, dan login admin punya tombol tema + anti-kedip sebelum CSS", async () => {
     const app = makeApp();
     for (const path of ["/", "/masuk", "/daftar", "/admin/login"]) {
@@ -23,8 +23,8 @@ describe("tema gelap/terang (0.9.2)", () => {
       expect(html).toContain("☀️");
       // Script anti-kedip (berkas terpisah, CSP memblokir inline) jalan
       // sebelum stylesheet.
-      const initAt = html.indexOf('<script src="/theme-init.js?v=0.9.2"></script>');
-      const cssAt = html.indexOf("/styles.css?v=0.9.2");
+      const initAt = html.indexOf('<script src="/theme-init.js?v=0.9.3"></script>');
+      const cssAt = html.indexOf("/styles.css?v=0.9.3");
       expect(initAt).toBeGreaterThan(-1);
       expect(cssAt).toBeGreaterThan(initAt);
     }
@@ -43,7 +43,7 @@ describe("tema gelap/terang (0.9.2)", () => {
     for (const path of ["/admin", "/admin/peserta", "/admin/ringkasan", "/admin/backup", "/admin/penghubung-lms"]) {
       const html = await (await get(app, path, cookie)).text();
       expect(html).toContain("data-theme-toggle");
-      expect(html).toContain('<script src="/theme-init.js?v=0.9.2"></script>');
+      expect(html).toContain('<script src="/theme-init.js?v=0.9.3"></script>');
     }
   });
 
