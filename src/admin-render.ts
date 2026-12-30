@@ -1,4 +1,4 @@
-import { formatRupiah, LIMITS, sortedFaqs, sortedPrograms, type SiteContent } from "./content";
+import { DEFAULT_SECTIONS, formatRupiah, LIMITS, sortedFaqs, sortedPrograms, type SiteContent } from "./content";
 import { displayWa, enrollmentFinalPrice, formatTanggal, type ParticipantRow } from "./users";
 import type { BonusClaim, Certificate, PaymentProof } from "./fase3";
 import { animatedBackground, avatarHtml, bellButton, esc, passwordInput, themeInitScript, themeToggleButton } from "./render";
@@ -12,12 +12,12 @@ export function adminLayout(title: string, body: string): string {
 <title>${esc(title)} — Admin Gezy Academy</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.9.3">
+<link rel="stylesheet" href="/styles.css?v=0.9.4">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.9.3" defer></script>
+<script src="/app.js?v=0.9.4" defer></script>
 </body>
 </html>`;
 }
@@ -65,8 +65,12 @@ function field(label: string, input: string, hint = ""): string {
   return `<label class="form-field"><span>${esc(label)}</span>${input}${hint ? `<small>${esc(hint)}</small>` : ""}</label>`;
 }
 
-function textInput(name: string, value: string, max: number): string {
-  return `<input type="text" name="${esc(name)}" value="${esc(value)}" maxlength="${max}">`;
+function textInput(name: string, value: string, max: number, placeholder = ""): string {
+  return `<input type="text" name="${esc(name)}" value="${esc(value)}" maxlength="${max}"${placeholder ? ` placeholder="${esc(placeholder)}"` : ""}>`;
+}
+
+function textAreaPlaceholder(name: string, value: string, max: number, rows: number, placeholder: string): string {
+  return `<textarea name="${esc(name)}" maxlength="${max}" rows="${rows}" placeholder="${esc(placeholder)}">${esc(value)}</textarea>`;
 }
 
 function textArea(name: string, value: string, max: number, rows = 3): string {
@@ -200,6 +204,28 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
         ${field("Subjudul", textArea("hero_subtitle", content.hero.subtitle, LIMITS.subtitle))}
         ${field("Banner promo (kosongkan untuk menyembunyikan)", textInput("hero_promo", content.hero.promoBanner, LIMITS.promoBanner))}
         <label class="check-field"><input type="checkbox" name="hero_open" value="1" ${content.hero.registrationOpen ? "checked" : ""}> Pendaftaran dibuka</label>
+      </section>
+
+      <section class="admin-section">
+        <h2>Judul &amp; Pengantar Bagian Halaman Utama</h2>
+        <p class="table-muted">Kosongkan kolom untuk memakai teks bawaan yang tertulis samar di dalam kolomnya. Isi hanya yang mau diganti; semua ikut alur Simpan Draft → Pratinjau → Terbitkan.</p>
+        <div class="form-grid">
+          ${field("Judul bagian penawaran", textInput("section_offer_title", content.sections.offerTitle, LIMITS.sectionTitle, DEFAULT_SECTIONS.offerTitle), "Juga tampil sebagai judul panel penawaran di hero.")}
+          ${field("Judul bagian masalah", textInput("section_problem_title", content.sections.problemTitle, LIMITS.sectionTitle, DEFAULT_SECTIONS.problemTitle))}
+        </div>
+        ${field("Kalimat pengantar bagian penawaran", textAreaPlaceholder("section_offer_lead", content.sections.offerLead, LIMITS.sectionLead, 2, DEFAULT_SECTIONS.offerLead))}
+        <div class="form-grid">
+          ${field("Judul bagian bukti", textInput("section_proof_title", content.sections.proofTitle, LIMITS.sectionTitle, DEFAULT_SECTIONS.proofTitle))}
+          ${field("Judul bagian bonus", textInput("section_bonus_title", content.sections.bonusTitle, LIMITS.sectionTitle, DEFAULT_SECTIONS.bonusTitle))}
+        </div>
+        ${field("Kalimat pengantar bagian bukti", textAreaPlaceholder("section_proof_lead", content.sections.proofLead, LIMITS.sectionLead, 2, DEFAULT_SECTIONS.proofLead))}
+        ${field("Kalimat pengantar bagian bonus", textAreaPlaceholder("section_bonus_lead", content.sections.bonusLead, LIMITS.sectionLead, 2, DEFAULT_SECTIONS.bonusLead))}
+        <div class="form-grid">
+          ${field("Judul bagian cara belajar", textInput("section_how_title", content.sections.howTitle, LIMITS.sectionTitle, DEFAULT_SECTIONS.howTitle))}
+          ${field("Judul bagian FAQ", textInput("section_faq_title", content.sections.faqTitle, LIMITS.sectionTitle, DEFAULT_SECTIONS.faqTitle))}
+          ${field("Judul ajakan penutup", textInput("section_cta_title", content.sections.ctaTitle, LIMITS.sectionTitle, DEFAULT_SECTIONS.ctaTitle))}
+        </div>
+        ${field("Kalimat ajakan penutup", textAreaPlaceholder("section_cta_text", content.sections.ctaText, LIMITS.sectionLead, 2, DEFAULT_SECTIONS.ctaText))}
       </section>
 
       <section class="admin-section">

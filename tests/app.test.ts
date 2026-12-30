@@ -58,7 +58,7 @@ describe("Gezy Academy Fase 1", () => {
     expect(res.status).toBe(200);
     const json = (await res.json()) as { status: string; version: string };
     expect(json.status).toBe("ok");
-    expect(json.version).toBe("0.9.3");
+    expect(json.version).toBe("0.9.4");
   });
 
   test("landing menampilkan penawaran, harga, dan disclaimer", async () => {

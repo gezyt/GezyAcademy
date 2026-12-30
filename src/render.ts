@@ -2,6 +2,7 @@ import {
   formatRupiah,
   sortedFaqs,
   publicPrograms,
+  resolveSections,
   visibleBonus,
   type Program,
   type SiteContent,
@@ -53,7 +54,7 @@ ${wave("bg-wave-3", 245, 50)}
 // supaya tidak berkedip.
 export function themeInitScript(): string {
   // Berkas terpisah, bukan inline: CSP script-src 'self' memblokir inline.
-  return `<script src="/theme-init.js?v=0.9.3"></script>`;
+  return `<script src="/theme-init.js?v=0.9.4"></script>`;
 }
 
 export function themeToggleButton(): string {
@@ -70,13 +71,13 @@ export function layout(title: string, body: string, opts: { preview?: boolean } 
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.9.3">
+<link rel="stylesheet" href="/styles.css?v=0.9.4">
 </head>
 <body>
 ${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js?v=0.9.3" defer></script>
+<script src="/app.js?v=0.9.4" defer></script>
 </body>
 </html>`;
 }
@@ -157,7 +158,7 @@ export function participantSidebar(active: string, csrf: string): string {
 }
 
 export function participantFooter(): string {
-  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.3</p></footer>`;
+  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.4</p></footer>`;
 }
 
 export function footer(content: SiteContent): string {
@@ -177,7 +178,7 @@ export function footer(content: SiteContent): string {
       <a href="/admin">Panel Admin</a>
     </nav>
   </div>
-  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.3</p></div>
+  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.4</p></div>
 </footer>`;
 }
 
@@ -244,6 +245,7 @@ export function renderLanding(
     .filter((p) => p.price !== null)
     .sort((a, b) => (a.price ?? 0) - (b.price ?? 0))[0];
   const wa = waLink(content.settings.adminWhatsapp, "Halo admin Gezy Academy, saya ingin bertanya tentang pelatihan.");
+  const sections = resolveSections(content);
 
   const body = `
 ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
@@ -267,7 +269,7 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
         </ul>
       </div>
       <aside class="hero-panel glass" aria-label="Pilih penawaran pelatihan">
-        <h2>Pilih penawaran Anda</h2>
+        <h2>${esc(sections.offerTitle)}</h2>
         <p class="hero-panel-note">Pilih jalur yang paling dekat dengan kebutuhan Anda.</p>
         <div class="hero-levels">
           ${programs
@@ -287,7 +289,7 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
 
   <section class="section" id="masalah">
     <div class="section-inner">
-      <h2>Dari pekerjaan menumpuk, menjadi sistem yang bekerja</h2>
+      <h2>${esc(sections.problemTitle)}</h2>
       <div class="two-col">
         <article class="glass info-card">
           <h3>Yang sering dirasakan</h3>
@@ -313,8 +315,8 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
 
   <section class="section" id="bukti">
     <div class="section-inner">
-      <h2>Bukti nyata, bukan janji</h2>
-      <p class="section-lead">Mentor membangun dan menjalankan ekosistem aplikasi Gezy yang dipakai sungguhan. Di pelatihan ini Anda belajar cara yang sama, langkah demi langkah.</p>
+      <h2>${esc(sections.proofTitle)}</h2>
+      <p class="section-lead">${esc(sections.proofLead)}</p>
       <div class="proof-grid">
         ${PROOF_APPS.map((a) => `<article class="glass proof-card"><h3>${esc(a.name)}</h3><p>${esc(a.desc)}</p></article>`).join("")}
       </div>
@@ -323,8 +325,8 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
 
   <section class="section" id="level">
     <div class="section-inner">
-      <h2>Pilih penawaran Anda</h2>
-      <p class="section-lead">Dua penawaran saja. Belajar online/live dan praktik dari masalah nyata peserta sampai aplikasi online.</p>
+      <h2>${esc(sections.offerTitle)}</h2>
+      <p class="section-lead">${esc(sections.offerLead)}</p>
       <div class="program-grid">
         ${mainPrograms.map((p) => programCard(content, p)).join("")}
       </div>
@@ -345,8 +347,8 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
 
   <section class="section" id="bonus">
     <div class="section-inner">
-      <h2>Bonus aplikasi Gezy untuk Penawaran 2</h2>
-      <p class="section-lead">Peserta boleh memilih 1 aplikasi dari katalog bonus untuk dipakai dan dioprek. Katalog dapat berubah mengikuti kesiapan aplikasi.</p>
+      <h2>${esc(sections.bonusTitle)}</h2>
+      <p class="section-lead">${esc(sections.bonusLead)}</p>
       <div class="bonus-grid">
         ${bonus
           .map(
@@ -372,7 +374,7 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
 
   <section class="section" id="cara-belajar">
     <div class="section-inner">
-      <h2>Cara belajar</h2>
+      <h2>${esc(sections.howTitle)}</h2>
       <div class="steps-grid">
         <article class="glass step-card"><span class="step-number">1</span><h3>Live bersama mentor</h3><p>Sesi online/live lewat Google Meet atau Zoom. Anda bisa bertanya dan menunjukkan pekerjaan Anda langsung.</p></article>
         <article class="glass step-card"><span class="step-number">2</span><h3>Materi &amp; tugas di LMS</h3><p>Materi, tugas, dan pengumuman tersimpan rapi di LMS, bisa dibuka kembali kapan saja.</p></article>
@@ -395,7 +397,7 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
 
   <section class="section" id="faq">
     <div class="section-inner narrow">
-      <h2>Sering ditanyakan</h2>
+      <h2>${esc(sections.faqTitle)}</h2>
       <div class="faq-list">
         ${faqs
           .map(
@@ -409,8 +411,8 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
   <section class="section cta-section">
     <div class="section-inner">
       <article class="glass cta-card">
-        <h2>Siap mulai dari ngobrol, jadi aplikasi?</h2>
-        <p>Pilih Penawaran 1 untuk belajarnya, atau Penawaran 2 sekalian mendapat bonus 1 aplikasi Gezy siap pakai dan siap oprek.</p>
+        <h2>${esc(sections.ctaTitle)}</h2>
+        <p>${esc(sections.ctaText)}</p>
         <div class="hero-actions center">
           <a class="btn btn-primary btn-large" href="#level">${esc(content.hero.ctaText)}</a>
           ${wa ? `<a class="btn btn-wa btn-large" href="${esc(wa)}" rel="noopener">Tanya via WhatsApp</a>` : ""}

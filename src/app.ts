@@ -83,7 +83,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.9.3";
+export const VERSION = "0.9.4";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -268,6 +268,21 @@ export function applyAdminForm(
       .slice(0, LIMITS.maxChips);
   }
   next.hero.promoBanner = clean(str(body, "hero_promo"), next.hero.promoBanner, LIMITS.promoBanner);
+
+  // Judul + pengantar bagian landing (0.9.4): kosong = teks bawaan.
+  next.sections = {
+    offerTitle: clean(str(body, "section_offer_title"), next.sections?.offerTitle ?? "", LIMITS.sectionTitle),
+    offerLead: clean(str(body, "section_offer_lead"), next.sections?.offerLead ?? "", LIMITS.sectionLead),
+    problemTitle: clean(str(body, "section_problem_title"), next.sections?.problemTitle ?? "", LIMITS.sectionTitle),
+    proofTitle: clean(str(body, "section_proof_title"), next.sections?.proofTitle ?? "", LIMITS.sectionTitle),
+    proofLead: clean(str(body, "section_proof_lead"), next.sections?.proofLead ?? "", LIMITS.sectionLead),
+    bonusTitle: clean(str(body, "section_bonus_title"), next.sections?.bonusTitle ?? "", LIMITS.sectionTitle),
+    bonusLead: clean(str(body, "section_bonus_lead"), next.sections?.bonusLead ?? "", LIMITS.sectionLead),
+    howTitle: clean(str(body, "section_how_title"), next.sections?.howTitle ?? "", LIMITS.sectionTitle),
+    faqTitle: clean(str(body, "section_faq_title"), next.sections?.faqTitle ?? "", LIMITS.sectionTitle),
+    ctaTitle: clean(str(body, "section_cta_title"), next.sections?.ctaTitle ?? "", LIMITS.sectionTitle),
+    ctaText: clean(str(body, "section_cta_text"), next.sections?.ctaText ?? "", LIMITS.sectionLead),
+  };
   if (str(body, "hero_title") !== undefined) {
     next.hero.registrationOpen = str(body, "hero_open") === "1";
   }
@@ -1634,7 +1649,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const msg = query.pesan === "restore-ok" ? "Restore selesai. Database kini berisi data dari berkas backup; salinan pra-restore tersimpan di samping database."
         : undefined;
       const err = typeof query.gagal === "string" ? query.gagal : undefined;
-      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.9.3"></head>
+      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.9.4"></head>
 <body class="admin-body">${animatedBackground()}<header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Backup & Restore</span>${bellButton()}${themeToggleButton()}<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${session.csrf}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
 <main class="admin-main">${msg ? `<p class="form-success" role="status">${msg}</p>` : ""}${err ? `<p class="form-error" role="alert">${err}</p>` : ""}
 ${adminNav(session.csrf, "backup")}
@@ -1646,7 +1661,7 @@ ${adminNav(session.csrf, "backup")}
 <label class="form-field"><span>Berkas backup (.db)</span><input type="file" name="backup" accept=".db,.sqlite" required></label>
 <label class="check-field"><input type="checkbox" name="konfirmasi" value="1" required> Saya paham isi database saat ini akan diganti isi berkas backup ini.</label>
 <button class="btn btn-primary" type="submit">Restore Database</button></form></section>
-</main><script src="/app.js?v=0.9.3" defer></script></body></html>`);
+</main><script src="/app.js?v=0.9.4" defer></script></body></html>`);
     })
     .get("/admin/backup/unduh", ({ request }) => {
       if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);

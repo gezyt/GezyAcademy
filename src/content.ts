@@ -58,6 +58,77 @@ export const DEFAULT_REFERRAL: ReferralSettings = {
     "Halo, saya {nama}. Saya baru daftar Gezy Academy, pelatihan vibe-coding membuat aplikasi berbasis web untuk guru dan umum. Ada 2 penawaran mulai Rp199.000, online/live via GMeet, Zoom, dan LMS. Penawaran 2 ada bonus 1 aplikasi Gezy siap pakai dan siap oprek. Daftar lewat tautan saya ya: {tautan}",
 };
 
+/**
+ * Judul + kalimat pengantar bagian-bagian landing (0.9.4, kata Pak Gun
+ * 31 Des 2026). Kosong = teks bawaan DEFAULT_SECTIONS persis seperti
+ * tampilan sebelumnya; admin mengisi hanya yang mau diganti.
+ */
+export interface SectionTexts {
+  offerTitle: string;
+  offerLead: string;
+  problemTitle: string;
+  proofTitle: string;
+  proofLead: string;
+  bonusTitle: string;
+  bonusLead: string;
+  howTitle: string;
+  faqTitle: string;
+  ctaTitle: string;
+  ctaText: string;
+}
+
+export const DEFAULT_SECTIONS: SectionTexts = {
+  offerTitle: "Pilih penawaran Anda",
+  offerLead:
+    "Dua penawaran saja. Belajar online/live dan praktik dari masalah nyata peserta sampai aplikasi online.",
+  problemTitle: "Dari pekerjaan menumpuk, menjadi sistem yang bekerja",
+  proofTitle: "Bukti nyata, bukan janji",
+  proofLead:
+    "Mentor membangun dan menjalankan ekosistem aplikasi Gezy yang dipakai sungguhan. Di pelatihan ini Anda belajar cara yang sama, langkah demi langkah.",
+  bonusTitle: "Bonus aplikasi Gezy untuk Penawaran 2",
+  bonusLead:
+    "Peserta boleh memilih 1 aplikasi dari katalog bonus untuk dipakai dan dioprek. Katalog dapat berubah mengikuti kesiapan aplikasi.",
+  howTitle: "Cara belajar",
+  faqTitle: "Sering ditanyakan",
+  ctaTitle: "Siap mulai dari ngobrol, jadi aplikasi?",
+  ctaText:
+    "Pilih Penawaran 1 untuk belajarnya, atau Penawaran 2 sekalian mendapat bonus 1 aplikasi Gezy siap pakai dan siap oprek.",
+};
+
+export const EMPTY_SECTIONS: SectionTexts = {
+  offerTitle: "",
+  offerLead: "",
+  problemTitle: "",
+  proofTitle: "",
+  proofLead: "",
+  bonusTitle: "",
+  bonusLead: "",
+  howTitle: "",
+  faqTitle: "",
+  ctaTitle: "",
+  ctaText: "",
+};
+
+/** Teks bagian yang tampil: isian admin, kosong jatuh ke bawaan. */
+export function resolveSections(content: SiteContent): SectionTexts {
+  const raw = (content.sections ?? {}) as Partial<SectionTexts>;
+  const pick = (value: unknown, fallback: string) =>
+    typeof value === "string" && value.trim() !== "" ? value.trim() : fallback;
+  return {
+    offerTitle: pick(raw.offerTitle, DEFAULT_SECTIONS.offerTitle),
+    offerLead: pick(raw.offerLead, DEFAULT_SECTIONS.offerLead),
+    problemTitle: pick(raw.problemTitle, DEFAULT_SECTIONS.problemTitle),
+    proofTitle: pick(raw.proofTitle, DEFAULT_SECTIONS.proofTitle),
+    proofLead: pick(raw.proofLead, DEFAULT_SECTIONS.proofLead),
+    bonusTitle: pick(raw.bonusTitle, DEFAULT_SECTIONS.bonusTitle),
+    bonusLead: pick(raw.bonusLead, DEFAULT_SECTIONS.bonusLead),
+    howTitle: pick(raw.howTitle, DEFAULT_SECTIONS.howTitle),
+    faqTitle: pick(raw.faqTitle, DEFAULT_SECTIONS.faqTitle),
+    ctaTitle: pick(raw.ctaTitle, DEFAULT_SECTIONS.ctaTitle),
+    ctaText: pick(raw.ctaText, DEFAULT_SECTIONS.ctaText),
+  };
+}
+
 export interface SiteContent {
   hero: {
     badge: string;
@@ -80,6 +151,7 @@ export interface SiteContent {
     announcement: string;
   };
   referral: ReferralSettings;
+  sections: SectionTexts;
 }
 
 export const LIMITS = {
@@ -107,6 +179,8 @@ export const LIMITS = {
   paymentInfo: 600,
   announcement: 240,
   referralPromoText: 1000,
+  sectionTitle: 120,
+  sectionLead: 320,
 } as const;
 
 export function seedContent(): SiteContent {
@@ -159,7 +233,7 @@ export function seedContent(): SiteContent {
         name: "Penawaran 2 — Vibe-Coding Membuat Aplikasi Berbasis Web + Bonus 1 Aplikasi Gezy",
         tagline: "Semua isi Penawaran 1, pulang membawa bonus 1 aplikasi Gezy.",
         description:
-          "Sama dengan Penawaran 1, ditambah bonus memilih 1 aplikasi Gezy siap pakai dan siap oprek dari katalog bonus, untuk dipakai dan dikembangkan sendiri.",
+          "Mendapat semua materi di Penawaran 1, ditambah bonus 1 aplikasi Gezy siap pakai dan siap oprek.",
         features: [
           "Semua materi Penawaran 1 — Vibe-Coding Membuat Aplikasi Berbasis Web",
           "Bonus pilih 1 aplikasi Gezy siap pakai dan siap oprek",
@@ -264,6 +338,7 @@ export function seedContent(): SiteContent {
       announcement: "",
     },
     referral: { ...DEFAULT_REFERRAL },
+    sections: { ...EMPTY_SECTIONS },
   };
 }
 
@@ -303,6 +378,22 @@ export function normalizeContent(content: SiteContent): SiteContent {
       typeof ref.promoText === "string" && ref.promoText.trim()
         ? ref.promoText.slice(0, LIMITS.referralPromoText)
         : DEFAULT_REFERRAL.promoText,
+  };
+  const rawSections = (content.sections ?? {}) as Partial<SectionTexts>;
+  const cleanSection = (value: unknown, max: number) =>
+    typeof value === "string" ? value.trim().slice(0, max) : "";
+  content.sections = {
+    offerTitle: cleanSection(rawSections.offerTitle, LIMITS.sectionTitle),
+    offerLead: cleanSection(rawSections.offerLead, LIMITS.sectionLead),
+    problemTitle: cleanSection(rawSections.problemTitle, LIMITS.sectionTitle),
+    proofTitle: cleanSection(rawSections.proofTitle, LIMITS.sectionTitle),
+    proofLead: cleanSection(rawSections.proofLead, LIMITS.sectionLead),
+    bonusTitle: cleanSection(rawSections.bonusTitle, LIMITS.sectionTitle),
+    bonusLead: cleanSection(rawSections.bonusLead, LIMITS.sectionLead),
+    howTitle: cleanSection(rawSections.howTitle, LIMITS.sectionTitle),
+    faqTitle: cleanSection(rawSections.faqTitle, LIMITS.sectionTitle),
+    ctaTitle: cleanSection(rawSections.ctaTitle, LIMITS.sectionTitle),
+    ctaText: cleanSection(rawSections.ctaText, LIMITS.sectionLead),
   };
   for (const program of content.programs ?? []) {
     program.classLink = typeof program.classLink === "string" ? program.classLink : "";

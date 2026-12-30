@@ -35,7 +35,7 @@ describe("tombol mata kata sandi", () => {
     expect(admin).toContain('aria-label="Lihat kata sandi"');
     expect(admin).toContain('aria-pressed="false"');
     expect(admin).toContain('type="button" class="password-toggle"');
-    expect(admin).toContain('<script src="/app.js?v=0.9.3" defer></script>');
+    expect(admin).toContain('<script src="/app.js?v=0.9.4" defer></script>');
 
     expect(toggleCount(await (await get(app, "/masuk")).text())).toBe(1);
     expect(toggleCount(await (await get(app, "/daftar")).text())).toBe(2);
