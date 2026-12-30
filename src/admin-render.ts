@@ -12,12 +12,12 @@ export function adminLayout(title: string, body: string): string {
 <title>${esc(title)} — Admin Gezy Academy</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.9.5">
+<link rel="stylesheet" href="/styles.css?v=0.9.6">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.9.5" defer></script>
+<script src="/app.js?v=0.9.6" defer></script>
 </body>
 </html>`;
 }
@@ -82,9 +82,13 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
   const bonus = [...content.bonusCatalog].sort((a, b) => a.order - b.order);
   const faqs = sortedFaqs(content);
 
-  // Satu kartu penawaran (0.9.5): dipakai kartu tersimpan dan template
-  // kartu kosong tombol +. Tiap kartu punya status terbit sendiri
-  // Draf/Terbitkan; publik hanya melihat Terbitkan + bukan Belum dibuka.
+  // Satu kartu penawaran (0.9.5, tombol hapus 0.9.6): dipakai kartu
+  // tersimpan dan template kartu kosong tombol +. Tiap kartu punya status
+  // terbit sendiri Draf/Terbitkan; publik hanya melihat Terbitkan + bukan
+  // Belum dibuka. Hapus lewat tombol merah di kanan atas kartu + panel
+  // konfirmasi dua langkah (klik kedua benar-benar bisa ditekan); flag
+  // delete/delete_confirm diisi JS, berlaku saat Simpan Draft ->
+  // Terbitkan Draft. Dua centang lama sudah digantikan tombol ini.
   const programCard = (
     prefix: string,
     values: {
@@ -95,9 +99,27 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
       classLink: string; lmsLink: string; highlight: boolean; bonusEligible: boolean;
     },
     opts: { legend: string; isNew: boolean },
-  ) => `<fieldset class="admin-fieldset program-card" data-program-card>
+  ) => `<fieldset class="admin-fieldset program-card admin-program-card" data-program-card>
       <legend>${esc(opts.legend)}${values.published ? "" : " · Draf"}</legend>
       ${values.slug ? `<input type="hidden" name="${prefix}slug" value="${esc(values.slug)}">` : ""}
+      ${
+        opts.isNew
+          ? `<button class="btn btn-danger btn-small program-delete-btn" type="button" data-cancel-program-card aria-label="Hapus kartu penawaran baru ini">🗑 Hapus kartu</button>`
+          : `<button class="btn btn-danger btn-small program-delete-btn" type="button" data-delete-program-card aria-label="Hapus kartu ${esc(values.name)}">🗑 Hapus kartu</button>
+      <input type="hidden" name="${prefix}delete" value="" data-delete-flag>
+      <input type="hidden" name="${prefix}delete_confirm" value="" data-delete-confirm-flag>
+      <div class="program-delete-confirm" data-delete-confirm-panel hidden>
+        <p><strong>Hapus kartu “${esc(values.name)}”?</strong> Kartu ini ditandai hapus dan benar-benar hilang sesudah Simpan Draft lalu Terbitkan Draft. Kartu yang sudah punya peserta/pembayaran akan ditolak server berpesan jelas.</p>
+        <div class="inline-actions">
+          <button class="btn btn-danger btn-small" type="button" data-delete-yes>Ya, hapus kartu ini</button>
+          <button class="btn btn-ghost btn-small" type="button" data-delete-no>Batal</button>
+        </div>
+      </div>
+      <div class="program-delete-marked" data-delete-marked hidden>
+        <p><strong>Kartu ini ditandai hapus.</strong> Berlaku saat Simpan Draft lalu Terbitkan Draft.</p>
+        <button class="btn btn-ghost btn-small" type="button" data-delete-undo>Urungkan hapus</button>
+      </div>`
+      }
       <div class="form-grid">
         ${field("Nama program", textInput(`${prefix}name`, values.name, LIMITS.programName))}
         ${field("Tagline", textInput(`${prefix}tagline`, values.tagline, LIMITS.tagline))}
@@ -141,11 +163,8 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
       <label class="check-field"><input type="checkbox" name="${prefix}bonus_eligible" value="1" ${values.bonusEligible ? "checked" : ""}> Peserta lunas berhak klaim 1 aplikasi bonus</label>
       ${
         opts.isNew
-          ? `<div class="inline-actions"><button class="btn btn-ghost btn-small" type="button" data-cancel-program-card>Batalkan kartu baru ini</button></div>
-      <small>Kartu baru bawaan Draf: tidak tampil di halaman publik sampai status terbitnya diubah menjadi Terbitkan, lalu Simpan Draft dan Terbitkan Draft. Batalkan membuang kartu kosong ini sebelum disimpan.</small>`
-          : `<label class="check-field"><input type="checkbox" name="${prefix}delete" value="1"> Hapus kartu penawaran ini</label>
-      <label class="check-field"><input type="checkbox" name="${prefix}delete_confirm" value="1"> Saya yakin menghapus kartu ini</label>
-      <small>Hapus berlaku saat Simpan Draft lalu Terbitkan Draft. Kartu yang sudah punya peserta/pembayaran tidak bisa dihapus; ubah status terbitnya menjadi Draf agar tidak tampil di halaman publik.</small>`
+          ? `<small>Kartu baru bawaan Draf: tidak tampil di halaman publik sampai status terbitnya diubah menjadi Terbitkan, lalu Simpan Draft dan Terbitkan Draft. Tombol 🗑 Hapus kartu di kanan atas membuang kartu kosong ini sebelum disimpan.</small>`
+          : `<small>Mau menghapus kartu ini? Klik tombol 🗑 Hapus kartu di kanan atas kartu. Hapus berlaku saat Simpan Draft lalu Terbitkan Draft. Kartu yang sudah punya peserta/pembayaran tidak bisa dihapus; ubah status terbitnya menjadi Draf agar tidak tampil di halaman publik.</small>`
       }
     </fieldset>`;
 
@@ -276,7 +295,7 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
           <h2>Kartu Penawaran</h2>
           <button class="btn btn-primary" type="button" id="add-program-card" aria-label="Tambah kartu penawaran baru">+ Tambah kartu</button>
         </div>
-        <p class="table-muted">Klik <strong>+ Tambah kartu</strong> untuk memunculkan kartu penawaran kosong, isi, lalu atur status terbitnya. Halaman publik hanya menampilkan kartu berstatus <strong>Terbitkan</strong> yang status pendaftarannya bukan Belum dibuka; kartu Draf hanya terlihat di sini. Urutan tampil diatur angka "Urutan tampil" tiap kartu. Semua perubahan ikut alur Simpan Draft → Pratinjau → Terbitkan Draft.</p>
+        <p class="table-muted">Klik <strong>+ Tambah kartu</strong> untuk memunculkan kartu penawaran kosong, isi, lalu atur status terbitnya. Tombol merah <strong>🗑 Hapus kartu</strong> di kanan atas tiap kartu untuk menghapus kartu itu, termasuk kartu Draf dan kartu lama yang tidak tampil di publik. Halaman publik hanya menampilkan kartu berstatus <strong>Terbitkan</strong> yang status pendaftarannya bukan Belum dibuka; kartu Draf hanya terlihat di sini. Urutan tampil diatur angka "Urutan tampil" tiap kartu. Semua perubahan ikut alur Simpan Draft → Pratinjau → Terbitkan Draft.</p>
         <div id="program-cards">
         ${programFields}
         </div>

@@ -83,7 +83,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.9.5";
+export const VERSION = "0.9.6";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -269,7 +269,7 @@ export function applyAdminForm(
   }
   next.hero.promoBanner = clean(str(body, "hero_promo"), next.hero.promoBanner, LIMITS.promoBanner);
 
-  // Judul + pengantar bagian landing (0.9.5): kosong = teks bawaan.
+  // Judul + pengantar bagian landing (0.9.4): kosong = teks bawaan.
   next.sections = {
     offerTitle: clean(str(body, "section_offer_title"), next.sections?.offerTitle ?? "", LIMITS.sectionTitle),
     offerLead: clean(str(body, "section_offer_lead"), next.sections?.offerLead ?? "", LIMITS.sectionLead),
@@ -287,7 +287,8 @@ export function applyAdminForm(
     next.hero.registrationOpen = str(body, "hero_open") === "1";
   }
 
-  // Kartu penawaran (CRUD 0.9.3): ubah per slug, hapus dua centang,
+  // Kartu penawaran (CRUD 0.9.3, tombol hapus 0.9.6): ubah per slug,
+  // hapus lewat tombol Hapus kartu + konfirmasi (flag delete/delete_confirm),
   // tambah kartu baru. Kartu berpeserta tidak boleh dihapus keras.
   const programBySlug = new Map(next.programs.map((program) => [program.slug, program]));
   const seenSlugs = new Set<string>();
@@ -302,7 +303,7 @@ export function applyAdminForm(
     if (str(body, `${prefix}delete`) === "1") {
       if (str(body, `${prefix}delete_confirm`) !== "1") {
         throw new Error(
-          `Penghapusan kartu "${program.name}" belum dikonfirmasi. Centang juga "Saya yakin menghapus kartu ini" bila memang mau dihapus.`,
+          `Penghapusan kartu "${program.name}" belum dikonfirmasi. Klik tombol "Hapus kartu" di kanan atas kartu itu, lalu "Ya, hapus kartu ini" bila memang mau dihapus.`,
         );
       }
       if (protectedSlugs.has(slug)) {
@@ -1662,7 +1663,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const msg = query.pesan === "restore-ok" ? "Restore selesai. Database kini berisi data dari berkas backup; salinan pra-restore tersimpan di samping database."
         : undefined;
       const err = typeof query.gagal === "string" ? query.gagal : undefined;
-      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.9.5"></head>
+      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.9.6"></head>
 <body class="admin-body">${animatedBackground()}<header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Backup & Restore</span>${bellButton()}${themeToggleButton()}<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${session.csrf}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
 <main class="admin-main">${msg ? `<p class="form-success" role="status">${msg}</p>` : ""}${err ? `<p class="form-error" role="alert">${err}</p>` : ""}
 ${adminNav(session.csrf, "backup")}
@@ -1674,7 +1675,7 @@ ${adminNav(session.csrf, "backup")}
 <label class="form-field"><span>Berkas backup (.db)</span><input type="file" name="backup" accept=".db,.sqlite" required></label>
 <label class="check-field"><input type="checkbox" name="konfirmasi" value="1" required> Saya paham isi database saat ini akan diganti isi berkas backup ini.</label>
 <button class="btn btn-primary" type="submit">Restore Database</button></form></section>
-</main><script src="/app.js?v=0.9.5" defer></script></body></html>`);
+</main><script src="/app.js?v=0.9.6" defer></script></body></html>`);
     })
     .get("/admin/backup/unduh", ({ request }) => {
       if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);

@@ -942,3 +942,22 @@ html[data-theme="light"] .footer-inner nav a:hover { color: var(--ink); }
 /* Kartu Penawaran admin (0.9.5): judul + tombol + di kanan atas. */
 .admin-section-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .admin-section-head h2 { margin: 0; }
+
+/* Tombol Hapus kartu penawaran admin (0.9.6): merah di kanan atas tiap
+   kartu, panel konfirmasi dua langkah, kartu ditandai hapus memudar. */
+.admin-program-card { position: relative; padding-top: 3.6rem; }
+.program-delete-btn { position: absolute; top: 0.9rem; right: 1rem; z-index: 2; }
+.program-delete-btn[hidden] { display: none; }
+.program-delete-confirm, .program-delete-marked {
+  border: 1px solid rgba(255,120,120,0.65); border-radius: 14px;
+  background: rgba(229,72,77,0.12); padding: 1rem 1.1rem; margin-bottom: 1rem;
+  display: grid; gap: 0.7rem; justify-items: start;
+}
+.program-delete-confirm[hidden], .program-delete-marked[hidden] { display: none; }
+.program-delete-confirm p, .program-delete-marked p { margin: 0; }
+.admin-program-card.is-marked-delete { border-color: rgba(255,120,120,0.8); }
+.admin-program-card.is-marked-delete .form-field,
+.admin-program-card.is-marked-delete .check-field { opacity: 0.45; }
+html[data-theme="light"] .program-delete-confirm,
+html[data-theme="light"] .program-delete-marked { background: rgba(229,72,77,0.08); }
+.admin-program-card .btn { width: auto; margin-top: 0; }

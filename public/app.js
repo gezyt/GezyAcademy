@@ -339,27 +339,73 @@
   });
 })();
 
-// Tombol + Tambah kartu penawaran (0.9.5): clone template kartu kosong
-// tanpa reload, nomor field diganti berurutan, bisa dibatalkan sebelum
-// simpan. Kartu baru bawaan Draf di sisi server.
+// Kartu penawaran admin (0.9.5 tombol +, 0.9.6 tombol hapus): tombol +
+// meng-clone template kartu kosong tanpa reload, nomor field diganti
+// berurutan. Tombol merah Hapus kartu di kanan atas tiap kartu membuka
+// panel konfirmasi; klik kedua "Ya, hapus kartu ini" menandai kartu
+// hapus (flag delete/delete_confirm) dan berlaku saat Simpan Draft ->
+// Terbitkan Draft, bisa diurungkan sebelum disimpan. Kartu baru yang
+// belum disimpan langsung dibuang dari halaman. Delegasi klik di wadah
+// kartu supaya kartu hasil clone ikut tertangani.
 (function () {
   var addBtn = document.getElementById("add-program-card");
   var wrap = document.getElementById("program-cards");
   var tpl = document.getElementById("program-card-template");
-  if (!addBtn || !wrap || !tpl) return;
+  if (!wrap) return;
   var counter = 0;
-  addBtn.addEventListener("click", function () {
-    counter += 1;
-    var html = tpl.innerHTML.split("__N__").join(String(counter));
-    var holder = document.createElement("div");
-    holder.innerHTML = html;
-    var card = holder.firstElementChild;
+  if (addBtn && tpl) {
+    addBtn.addEventListener("click", function () {
+      counter += 1;
+      var html = tpl.innerHTML.split("__N__").join(String(counter));
+      var holder = document.createElement("div");
+      holder.innerHTML = html;
+      var card = holder.firstElementChild;
+      if (!card) return;
+      wrap.appendChild(card);
+      card.scrollIntoView({ behavior: "smooth", block: "start" });
+      var name = card.querySelector('input[name$="_name"]');
+      if (name) name.focus({ preventScroll: true });
+    });
+  }
+  wrap.addEventListener("click", function (event) {
+    var btn = event.target.closest(
+      "[data-cancel-program-card],[data-delete-program-card],[data-delete-yes],[data-delete-no],[data-delete-undo]"
+    );
+    if (!btn) return;
+    var card = btn.closest("[data-program-card]");
     if (!card) return;
-    var cancel = card.querySelector("[data-cancel-program-card]");
-    if (cancel) cancel.addEventListener("click", function () { card.remove(); });
-    wrap.appendChild(card);
-    card.scrollIntoView({ behavior: "smooth", block: "start" });
-    var name = card.querySelector('input[name$="_name"]');
-    if (name) name.focus({ preventScroll: true });
+    if (btn.hasAttribute("data-cancel-program-card")) {
+      card.remove();
+      return;
+    }
+    var panel = card.querySelector("[data-delete-confirm-panel]");
+    var marked = card.querySelector("[data-delete-marked]");
+    var deleteBtn = card.querySelector("[data-delete-program-card]");
+    var flag = card.querySelector("[data-delete-flag]");
+    var confirmFlag = card.querySelector("[data-delete-confirm-flag]");
+    if (btn.hasAttribute("data-delete-program-card")) {
+      if (panel) panel.hidden = false;
+      btn.disabled = true;
+      var yes = card.querySelector("[data-delete-yes]");
+      if (yes) yes.focus();
+    } else if (btn.hasAttribute("data-delete-no")) {
+      if (panel) panel.hidden = true;
+      if (deleteBtn) { deleteBtn.disabled = false; deleteBtn.focus(); }
+    } else if (btn.hasAttribute("data-delete-yes")) {
+      if (flag) flag.value = "1";
+      if (confirmFlag) confirmFlag.value = "1";
+      if (panel) panel.hidden = true;
+      if (marked) marked.hidden = false;
+      if (deleteBtn) deleteBtn.hidden = true;
+      card.classList.add("is-marked-delete");
+      var undo = card.querySelector("[data-delete-undo]");
+      if (undo) undo.focus();
+    } else if (btn.hasAttribute("data-delete-undo")) {
+      if (flag) flag.value = "";
+      if (confirmFlag) confirmFlag.value = "";
+      if (marked) marked.hidden = true;
+      if (deleteBtn) { deleteBtn.hidden = false; deleteBtn.disabled = false; deleteBtn.focus(); }
+      card.classList.remove("is-marked-delete");
+    }
   });
 })();

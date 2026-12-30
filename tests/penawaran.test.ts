@@ -77,11 +77,11 @@ describe("penawaran dua kartu + CRUD admin (0.9.3)", () => {
     expect(adminPage).toContain("Level 1 — Kenal &amp; Mahir Muse");
     expect(adminPage).toContain("+ Tambah kartu");
     expect(adminPage).toContain('id="program-card-template"');
-    expect(adminPage).toContain("Batalkan kartu baru ini");
+    expect(adminPage).toContain("data-cancel-program-card");
     expect(adminPage).toContain("Status terbit");
   });
 
-  test("CRUD kartu: tambah, ubah urutan, hapus tanpa peserta dengan dua centang", async () => {
+  test("CRUD kartu: tambah, ubah urutan, hapus tanpa peserta terkonfirmasi", async () => {
     const { app, db } = makeApp();
     const admin = await loginAdmin(app);
 
@@ -127,7 +127,7 @@ describe("penawaran dua kartu + CRUD admin (0.9.3)", () => {
     expect(landing).toContain("Penawaran Uji Diubah");
     expect(landing).toContain("Rp124.000");
 
-    // Hapus tanpa centang yakin ditolak berpesan jelas.
+    // Hapus tanpa konfirmasi klik kedua ditolak berpesan jelas.
     const tanpaYakin = await postForm(
       app,
       "/admin/simpan",
@@ -137,7 +137,7 @@ describe("penawaran dua kartu + CRUD admin (0.9.3)", () => {
     expect(tanpaYakin.status).toBe(400);
     expect(await tanpaYakin.text()).toContain("belum dikonfirmasi");
 
-    // Hapus dengan dua centang berhasil (belum ada peserta).
+    // Hapus terkonfirmasi tombol Hapus kartu berhasil (belum ada peserta).
     const hapus = await postForm(
       app,
       "/admin/simpan",
@@ -243,7 +243,7 @@ describe("kartu penawaran tombol + dan status terbit per kartu (0.9.5)", () => {
     expect(landing).toContain("Penawaran Draf Uji");
     expect(landing).toContain("Rp150.000");
 
-    // Kembalikan ke Draf lalu hapus (tanpa peserta) dengan dua centang.
+    // Kembalikan ke Draf lalu hapus (tanpa peserta) terkonfirmasi.
     await postForm(
       app,
       "/admin/simpan",
@@ -313,5 +313,57 @@ describe("kartu penawaran tombol + dan status terbit per kartu (0.9.5)", () => {
     expect(getContent(db).published.programs.some((p) => p.slug === "paket-lengkap-3-level")).toBe(false);
     const adminSesudah = await (await get(app, "/admin", admin.cookie)).text();
     expect(adminSesudah).not.toContain("Paket Lengkap 3 Level");
+  });
+});
+
+describe("tombol Hapus kartu penawaran (0.9.6)", () => {
+  test("tombol merah di tiap kartu termasuk Draf/Belum dibuka; dua centang lama hilang", async () => {
+    const { app, db } = makeApp();
+    const { draft } = getContent(db);
+    const lama = {
+      ...draft.programs[0]!,
+      slug: "level-1-kenal-mahir-muse",
+      name: "Level 1 — Kenal & Mahir Muse",
+      price: null,
+      status: "nonaktif" as const,
+      published: false,
+      order: 99,
+      highlight: false,
+    };
+    draft.programs.push(lama);
+    saveDraft(db, draft);
+    publishDraft(db);
+
+    const admin = await loginAdmin(app);
+    const adminPage = await (await get(app, "/admin", admin.cookie)).text();
+    // Tiga kartu tersimpan + template kartu baru: semua ber-tombol hapus.
+    expect(adminPage.split("🗑 Hapus kartu").length - 1).toBeGreaterThanOrEqual(4);
+    expect(adminPage).toContain('aria-label="Hapus kartu Level 1 — Kenal &amp; Mahir Muse"');
+    expect(adminPage).toContain("Ya, hapus kartu ini");
+    expect(adminPage).toContain("Urungkan hapus");
+    // Dua centang lama tidak ada lagi.
+    expect(adminPage).not.toContain("Hapus kartu penawaran ini</label>");
+    expect(adminPage).not.toContain("Saya yakin menghapus kartu ini");
+    expect(adminPage).not.toMatch(/type="checkbox" name="prog_\d+_delete"/);
+    // Flag hapus berupa hidden kosong sampai tombol + konfirmasi diklik.
+    expect(adminPage).toContain('name="prog_2_delete" value=""');
+    expect(adminPage).toContain('name="prog_2_delete_confirm" value=""');
+
+    // app.js menangani dua langkahnya (klik kedua bisa ditekan).
+    const js = await (await get(app, "/app.js")).text();
+    expect(js).toContain("data-delete-program-card");
+    expect(js).toContain("data-delete-yes");
+    expect(js).toContain("data-delete-undo");
+
+    // Alur server tetap: flag terkonfirmasi menghapus sesudah terbit.
+    const hapus = await postForm(
+      app,
+      "/admin/simpan",
+      { csrf: admin.csrf, prog_2_slug: "level-1-kenal-mahir-muse", prog_2_delete: "1", prog_2_delete_confirm: "1" },
+      admin.cookie,
+    );
+    expect(hapus.status).toBe(302);
+    await postForm(app, "/admin/terbitkan", { csrf: admin.csrf }, admin.cookie);
+    expect(getContent(db).published.programs.some((p) => p.slug === "level-1-kenal-mahir-muse")).toBe(false);
   });
 });
