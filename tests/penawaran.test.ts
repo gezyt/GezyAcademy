@@ -75,7 +75,10 @@ describe("penawaran dua kartu + CRUD admin (0.9.3)", () => {
     const admin = await loginAdmin(app);
     const adminPage = await (await get(app, "/admin", admin.cookie)).text();
     expect(adminPage).toContain("Level 1 — Kenal &amp; Mahir Muse");
-    expect(adminPage).toContain("Tambah kartu penawaran baru");
+    expect(adminPage).toContain("+ Tambah kartu");
+    expect(adminPage).toContain('id="program-card-template"');
+    expect(adminPage).toContain("Batalkan kartu baru ini");
+    expect(adminPage).toContain("Status terbit");
   });
 
   test("CRUD kartu: tambah, ubah urutan, hapus tanpa peserta dengan dua centang", async () => {
@@ -91,6 +94,7 @@ describe("penawaran dua kartu + CRUD admin (0.9.3)", () => {
         prog_new_tagline: "Kartu hasil tambah admin",
         prog_new_price: "123000",
         prog_new_status: "aktif",
+        prog_new_published: "terbitkan",
         prog_new_order: "0",
         prog_new_features: "Materi satu\nMateri dua",
       },
@@ -182,5 +186,132 @@ describe("penawaran dua kartu + CRUD admin (0.9.3)", () => {
     expect(
       getContent(db).published.programs.some((p) => p.slug === "penawaran-1-vibe-coding-aplikasi-web"),
     ).toBe(true);
+  });
+});
+
+describe("kartu penawaran tombol + dan status terbit per kartu (0.9.5)", () => {
+  test("kartu baru bawaan Draf tidak tampil publik/daftar; diterbitkan tampil; bisa dihapus saat Draf", async () => {
+    const { app, db } = makeApp();
+    const admin = await loginAdmin(app);
+
+    // Dua kartu kosong dari tombol + sekaligus; yang kedua dibiarkan kosong.
+    const tambah = await postForm(
+      app,
+      "/admin/simpan",
+      {
+        csrf: admin.csrf,
+        prog_new_1_name: "Penawaran Draf Uji",
+        prog_new_1_price: "150000",
+        prog_new_1_status: "aktif",
+        prog_new_2_name: "",
+      },
+      admin.cookie,
+    );
+    expect(tambah.status).toBe(302);
+    await postForm(app, "/admin/terbitkan", { csrf: admin.csrf }, admin.cookie);
+
+    // Draf: tidak di landing, tidak di pilihan daftar, daftar langsung ditolak.
+    let landing = await (await get(app, "/")).text();
+    expect(landing).not.toContain("Penawaran Draf Uji");
+    const daftar = await (await get(app, "/daftar?level=penawaran-draf-uji")).text();
+    expect(daftar).not.toContain("Penawaran Draf Uji");
+    const daftarLangsung = await postForm(app, "/daftar", {
+      nama: "Peserta Draf Uji",
+      wa: "081200008888",
+      program: "penawaran-draf-uji",
+      password: "password-contoh-123",
+      password_confirm: "password-contoh-123",
+    });
+    expect(daftarLangsung.status).toBe(400);
+    expect(await daftarLangsung.text()).toContain("belum diterbitkan");
+
+    // Di admin kartu Draf tetap terlihat berlabel Draf + tombol hapus ada.
+    const adminPage = await (await get(app, "/admin", admin.cookie)).text();
+    expect(adminPage).toContain("Penawaran Draf Uji · Draf");
+    expect(adminPage).toContain('name="prog_2_delete"');
+
+    // Ubah status terbit jadi Terbitkan -> tampil publik sesudah Terbitkan Draft.
+    const terbit = await postForm(
+      app,
+      "/admin/simpan",
+      { csrf: admin.csrf, prog_2_slug: "penawaran-draf-uji", prog_2_published: "terbitkan" },
+      admin.cookie,
+    );
+    expect(terbit.status).toBe(302);
+    await postForm(app, "/admin/terbitkan", { csrf: admin.csrf }, admin.cookie);
+    landing = await (await get(app, "/")).text();
+    expect(landing).toContain("Penawaran Draf Uji");
+    expect(landing).toContain("Rp150.000");
+
+    // Kembalikan ke Draf lalu hapus (tanpa peserta) dengan dua centang.
+    await postForm(
+      app,
+      "/admin/simpan",
+      { csrf: admin.csrf, prog_2_slug: "penawaran-draf-uji", prog_2_published: "draf" },
+      admin.cookie,
+    );
+    await postForm(app, "/admin/terbitkan", { csrf: admin.csrf }, admin.cookie);
+    landing = await (await get(app, "/")).text();
+    expect(landing).not.toContain("Penawaran Draf Uji");
+    const hapus = await postForm(
+      app,
+      "/admin/simpan",
+      {
+        csrf: admin.csrf,
+        prog_2_slug: "penawaran-draf-uji",
+        prog_2_delete: "1",
+        prog_2_delete_confirm: "1",
+      },
+      admin.cookie,
+    );
+    expect(hapus.status).toBe(302);
+    await postForm(app, "/admin/terbitkan", { csrf: admin.csrf }, admin.cookie);
+    expect(getContent(db).published.programs.some((p) => p.slug === "penawaran-draf-uji")).toBe(false);
+  });
+
+  test("kartu lama Belum dibuka: tidak tampil publik, tombol hapus ada, bisa dihapus tanpa peserta", async () => {
+    const { app, db } = makeApp();
+    const { draft } = getContent(db);
+    // Kartu lama tersemat seperti live: status Belum dibuka, tanpa field
+    // published (konten lama) -> normalize menjadikannya Draf.
+    const lama = {
+      ...draft.programs[0]!,
+      slug: "paket-lengkap-3-level",
+      name: "Paket Lengkap 3 Level",
+      price: null,
+      status: "nonaktif" as const,
+      order: 99,
+      highlight: false,
+    } as Record<string, unknown>;
+    delete lama.published;
+    draft.programs.push(lama as never);
+    saveDraft(db, draft);
+    publishDraft(db);
+
+    const landing = await (await get(app, "/")).text();
+    expect(landing).not.toContain("Paket Lengkap 3 Level");
+
+    const admin = await loginAdmin(app);
+    const adminPage = await (await get(app, "/admin", admin.cookie)).text();
+    expect(adminPage).toContain("Paket Lengkap 3 Level · Draf");
+    expect(adminPage).toContain('name="prog_2_delete"');
+    expect(adminPage).toContain('name="prog_2_delete_confirm"');
+
+    const hapus = await postForm(
+      app,
+      "/admin/simpan",
+      {
+        csrf: admin.csrf,
+        prog_2_slug: "paket-lengkap-3-level",
+        prog_2_delete: "1",
+        prog_2_delete_confirm: "1",
+      },
+      admin.cookie,
+    );
+    expect(hapus.status).toBe(302);
+    await postForm(app, "/admin/terbitkan", { csrf: admin.csrf }, admin.cookie);
+    expect(getContent(db).published.programs.some((p) => p.slug === "paket-lengkap-3-level")).toBe(false);
+    const adminSesudah = await (await get(app, "/admin", admin.cookie)).text();
+    expect(adminSesudah).not.toContain("Paket Lengkap 3 Level");
   });
 });

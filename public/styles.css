@@ -938,3 +938,7 @@ html[data-theme="light"] .footer-inner nav a:hover { color: var(--ink); }
   .site-header .bell-wrap { margin-left: auto; }
   .site-header .theme-toggle { margin-left: 0; }
 }
+
+/* Kartu Penawaran admin (0.9.5): judul + tombol + di kanan atas. */
+.admin-section-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.admin-section-head h2 { margin: 0; }

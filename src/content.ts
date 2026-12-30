@@ -13,6 +13,12 @@ export interface Program {
   scheduleText: string;
   quota: number | null;
   status: ProgramStatus;
+  /**
+   * Status terbit kartu (0.9.5, kata Pak Gun 31 Des 2026): true =
+   * Terbitkan, false = Draf. Publik hanya melihat kartu Terbitkan yang
+   * status pendaftarannya bukan Belum dibuka. Kartu baru bawaan Draf.
+   */
+  published: boolean;
   order: number;
   highlight: boolean;
   bonusNote: string;
@@ -220,6 +226,7 @@ export function seedContent(): SiteContent {
         scheduleText: "Jadwal batch diumumkan menyusul",
         quota: null,
         status: "aktif",
+        published: true,
         order: 1,
         highlight: false,
         bonusNote: "",
@@ -245,6 +252,7 @@ export function seedContent(): SiteContent {
         scheduleText: "Jadwal batch diumumkan menyusul",
         quota: null,
         status: "aktif",
+        published: true,
         order: 2,
         highlight: true,
         bonusNote: "Bonus: pilih 1 aplikasi Gezy siap pakai dan siap oprek dari katalog bonus.",
@@ -396,6 +404,12 @@ export function normalizeContent(content: SiteContent): SiteContent {
     ctaText: cleanSection(rawSections.ctaText, LIMITS.sectionLead),
   };
   for (const program of content.programs ?? []) {
+    if (typeof program.published !== "boolean") {
+      // Konten lama belum punya status terbit per kartu: kartu yang dulu
+      // tampil publik (Aktif/Kuota penuh) dianggap Terbitkan, kartu Belum
+      // dibuka dianggap Draf, jadi tampilan publik tidak berubah.
+      program.published = program.status !== "nonaktif";
+    }
     program.classLink = typeof program.classLink === "string" ? program.classLink : "";
     program.lmsLink = typeof program.lmsLink === "string" ? program.lmsLink : "";
     if (typeof program.bonusEligible !== "boolean") {
@@ -420,13 +434,14 @@ export function sortedPrograms(content: SiteContent): Program[] {
 }
 
 /**
- * Program yang tampil di halaman publik (landing + pilihan daftar).
- * Status "nonaktif" (Belum dibuka di admin) disembunyikan dari publik
- * (30 Des 2026: penawaran lama dibersihkan); admin tetap melihat dan
- * bisa mengaktifkannya lagi. "penuh" tetap tampil berlabel Kuota Penuh.
+ * Program yang tampil di halaman publik (landing + pilihan daftar):
+ * hanya kartu berstatus Terbitkan (published) DAN status pendaftarannya
+ * bukan Belum dibuka (nonaktif). Kartu Draf dan kartu lama Belum dibuka
+ * tidak tampil; admin tetap melihat dan bisa menerbitkannya lagi.
+ * "penuh" tetap tampil berlabel Kuota Penuh.
  */
 export function publicPrograms(content: SiteContent): Program[] {
-  return sortedPrograms(content).filter((p) => p.status !== "nonaktif");
+  return sortedPrograms(content).filter((p) => p.published && p.status !== "nonaktif");
 }
 
 export function visibleBonus(content: SiteContent): BonusApp[] {

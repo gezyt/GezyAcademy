@@ -338,3 +338,28 @@
     });
   });
 })();
+
+// Tombol + Tambah kartu penawaran (0.9.5): clone template kartu kosong
+// tanpa reload, nomor field diganti berurutan, bisa dibatalkan sebelum
+// simpan. Kartu baru bawaan Draf di sisi server.
+(function () {
+  var addBtn = document.getElementById("add-program-card");
+  var wrap = document.getElementById("program-cards");
+  var tpl = document.getElementById("program-card-template");
+  if (!addBtn || !wrap || !tpl) return;
+  var counter = 0;
+  addBtn.addEventListener("click", function () {
+    counter += 1;
+    var html = tpl.innerHTML.split("__N__").join(String(counter));
+    var holder = document.createElement("div");
+    holder.innerHTML = html;
+    var card = holder.firstElementChild;
+    if (!card) return;
+    var cancel = card.querySelector("[data-cancel-program-card]");
+    if (cancel) cancel.addEventListener("click", function () { card.remove(); });
+    wrap.appendChild(card);
+    card.scrollIntoView({ behavior: "smooth", block: "start" });
+    var name = card.querySelector('input[name$="_name"]');
+    if (name) name.focus({ preventScroll: true });
+  });
+})();

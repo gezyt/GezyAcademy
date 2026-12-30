@@ -83,7 +83,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.9.4";
+export const VERSION = "0.9.5";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -269,7 +269,7 @@ export function applyAdminForm(
   }
   next.hero.promoBanner = clean(str(body, "hero_promo"), next.hero.promoBanner, LIMITS.promoBanner);
 
-  // Judul + pengantar bagian landing (0.9.4): kosong = teks bawaan.
+  // Judul + pengantar bagian landing (0.9.5): kosong = teks bawaan.
   next.sections = {
     offerTitle: clean(str(body, "section_offer_title"), next.sections?.offerTitle ?? "", LIMITS.sectionTitle),
     offerLead: clean(str(body, "section_offer_lead"), next.sections?.offerLead ?? "", LIMITS.sectionLead),
@@ -307,7 +307,7 @@ export function applyAdminForm(
       }
       if (protectedSlugs.has(slug)) {
         throw new Error(
-          `Kartu "${program.name}" tidak bisa dihapus karena sudah ada peserta/pembayaran yang tercatat. Ubah statusnya menjadi Belum dibuka agar tidak tampil di halaman publik.`,
+          `Kartu "${program.name}" tidak bisa dihapus karena sudah ada peserta/pembayaran yang tercatat. Ubah status terbitnya menjadi Draf atau status pendaftarannya menjadi Belum dibuka agar tidak tampil di halaman publik.`,
         );
       }
       continue;
@@ -337,6 +337,10 @@ export function applyAdminForm(
       scheduleText: clean(str(body, `${prefix}schedule`), program.scheduleText, LIMITS.scheduleText),
       quota: parseIntOr(str(body, `${prefix}quota`), program.quota),
       status,
+      published:
+        str(body, `${prefix}published`) === undefined
+          ? program.published
+          : str(body, `${prefix}published`) === "terbitkan",
       order: parseIntOr(str(body, `${prefix}order`), program.order) ?? program.order,
       highlight: str(body, `${prefix}highlight`) === "1",
       bonusNote: clean(str(body, `${prefix}bonus`), program.bonusNote, LIMITS.bonusNote),
@@ -351,41 +355,49 @@ export function applyAdminForm(
   }
   next.programs = keptPrograms;
 
-  const newProgramName = clean(str(body, "prog_new_name"), "", LIMITS.programName);
-  if (newProgramName) {
+  // Kartu baru dari tombol + (0.9.5): tiap kartu kosong yang dimunculkan
+  // JS bernama prog_new_<n>_*, n mulai 1; nama prog_new_* lama tetap
+  // diterima. Kartu baru bawaan Draf (published false) sampai admin
+  // memilih Terbitkan. Kartu kosong (nama kosong) dilewati, jadi tombol
+  // Batal di browser maupun kartu yang tidak diisi tidak menyimpan apa pun.
+  const newPrefixes = ["prog_new_"];
+  for (let n = 1; n <= 20; n += 1) newPrefixes.push(`prog_new_${n}_`);
+  for (const prefix of newPrefixes) {
+    const newProgramName = clean(str(body, `${prefix}name`), "", LIMITS.programName);
+    if (!newProgramName) continue;
     let slug = slugify(newProgramName);
     if (next.programs.some((program) => program.slug === slug)) {
       slug = `${slug}-${randomBytes(2).toString("hex")}`;
     }
-    const kindRaw = str(body, "prog_new_kind");
-    const statusRaw = str(body, "prog_new_status");
+    const kindRaw = str(body, `${prefix}kind`);
+    const statusRaw = str(body, `${prefix}status`);
     next.programs.push({
       slug,
       kind: kindRaw === "paket" || kindRaw === "mentoring" ? kindRaw : "level",
       name: newProgramName,
-      tagline: clean(str(body, "prog_new_tagline"), "", LIMITS.tagline),
-      description: clean(str(body, "prog_new_description"), "", LIMITS.description),
-      features: (str(body, "prog_new_features") ?? "")
+      tagline: clean(str(body, `${prefix}tagline`), "", LIMITS.tagline),
+      description: clean(str(body, `${prefix}description`), "", LIMITS.description),
+      features: (str(body, `${prefix}features`) ?? "")
         .split("\n")
         .map((line) => line.trim().slice(0, LIMITS.featureLine))
         .filter(Boolean)
         .slice(0, LIMITS.maxFeatures),
-      price: parseMoney(str(body, "prog_new_price"), null),
-      compareAtPrice: parseMoney(str(body, "prog_new_compare"), null),
-      scheduleText: clean(str(body, "prog_new_schedule"), "Jadwal batch diumumkan menyusul", LIMITS.scheduleText),
-      quota: parseIntOr(str(body, "prog_new_quota"), null),
+      price: parseMoney(str(body, `${prefix}price`), null),
+      compareAtPrice: parseMoney(str(body, `${prefix}compare`), null),
+      scheduleText: clean(str(body, `${prefix}schedule`), "Jadwal batch diumumkan menyusul", LIMITS.scheduleText),
+      quota: parseIntOr(str(body, `${prefix}quota`), null),
       status: statusRaw === "penuh" || statusRaw === "nonaktif" ? statusRaw : "aktif",
+      published: str(body, `${prefix}published`) === "terbitkan",
       order:
-        parseIntOr(str(body, "prog_new_order"), null) ??
+        parseIntOr(str(body, `${prefix}order`), null) ??
         Math.max(0, ...next.programs.map((program) => program.order)) + 1,
-      highlight: str(body, "prog_new_highlight") === "1",
-      bonusNote: clean(str(body, "prog_new_bonus"), "", LIMITS.bonusNote),
-      bonusEligible: str(body, "prog_new_bonus_eligible") === "1",
-      classLink: cleanClassLink(str(body, "prog_new_class_link"), ""),
-      lmsLink: cleanClassLink(str(body, "prog_new_lms_link"), ""),
+      highlight: str(body, `${prefix}highlight`) === "1",
+      bonusNote: clean(str(body, `${prefix}bonus`), "", LIMITS.bonusNote),
+      bonusEligible: str(body, `${prefix}bonus_eligible`) === "1",
+      classLink: cleanClassLink(str(body, `${prefix}class_link`), ""),
+      lmsLink: cleanClassLink(str(body, `${prefix}lms_link`), ""),
     });
   }
-
   next.bonusCatalog = next.bonusCatalog.map((bonus, i) => {
     const prefix = `bonus_${i}_`;
     if (str(body, `${prefix}id`) === undefined) return bonus;
@@ -676,6 +688,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
         return fail("Pendaftaran Gezy Academy saat ini sedang ditutup.");
       }
       if (!program) return fail("Silakan pilih program yang ingin Anda ikuti.");
+      if (!program.published) return fail("Program ini belum diterbitkan untuk pendaftaran.");
       if (program.status === "nonaktif") return fail("Program ini belum dibuka untuk pendaftaran.");
       if (program.status === "penuh") return fail("Kuota program ini sudah penuh.");
       if (
@@ -1227,7 +1240,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
           renderAdmin(draft, {
             csrf: session.csrf,
             draftDirty,
-            error: `Kartu "${removedProtected.name}" tidak bisa diterbitkan sebagai terhapus karena sudah ada peserta/pembayaran yang tercatat. Ubah statusnya menjadi Belum dibuka agar tidak tampil di halaman publik.`,
+            error: `Kartu "${removedProtected.name}" tidak bisa diterbitkan sebagai terhapus karena sudah ada peserta/pembayaran yang tercatat. Ubah status terbitnya menjadi Draf atau status pendaftarannya menjadi Belum dibuka agar tidak tampil di halaman publik.`,
           }),
           400,
         );
@@ -1649,7 +1662,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const msg = query.pesan === "restore-ok" ? "Restore selesai. Database kini berisi data dari berkas backup; salinan pra-restore tersimpan di samping database."
         : undefined;
       const err = typeof query.gagal === "string" ? query.gagal : undefined;
-      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.9.4"></head>
+      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.9.5"></head>
 <body class="admin-body">${animatedBackground()}<header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Backup & Restore</span>${bellButton()}${themeToggleButton()}<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${session.csrf}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
 <main class="admin-main">${msg ? `<p class="form-success" role="status">${msg}</p>` : ""}${err ? `<p class="form-error" role="alert">${err}</p>` : ""}
 ${adminNav(session.csrf, "backup")}
@@ -1661,7 +1674,7 @@ ${adminNav(session.csrf, "backup")}
 <label class="form-field"><span>Berkas backup (.db)</span><input type="file" name="backup" accept=".db,.sqlite" required></label>
 <label class="check-field"><input type="checkbox" name="konfirmasi" value="1" required> Saya paham isi database saat ini akan diganti isi berkas backup ini.</label>
 <button class="btn btn-primary" type="submit">Restore Database</button></form></section>
-</main><script src="/app.js?v=0.9.4" defer></script></body></html>`);
+</main><script src="/app.js?v=0.9.5" defer></script></body></html>`);
     })
     .get("/admin/backup/unduh", ({ request }) => {
       if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);

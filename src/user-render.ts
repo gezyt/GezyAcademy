@@ -66,7 +66,8 @@ export function renderDaftarForm(
   const programs = sortedPrograms(content);
   const selectedFound =
     programs.find((p) => p.slug === (opts.values?.programSlug ?? opts.selectedSlug)) ?? null;
-  const selected = selectedFound && selectedFound.status !== "nonaktif" ? selectedFound : null;
+  const selected =
+    selectedFound && selectedFound.published && selectedFound.status !== "nonaktif" ? selectedFound : null;
   const loggedIn = Boolean(opts.user);
   const closed = !content.hero.registrationOpen;
 

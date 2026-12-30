@@ -175,7 +175,7 @@ export function directory(db: Database, request: Request): Response {
   if (!cfg.enabled || !auth.startsWith("Bearer ") || !cfg.verifySecret(auth.slice(7)))
     return json({ error: "unauthorized" }, 401);
   const { published } = getContent(db);
-  const programs = (published.programs ?? []).filter((p) => p.status === "aktif")
+  const programs = (published.programs ?? []).filter((p) => p.status === "aktif" && p.published)
     .map((p) => ({ slug: p.slug, name: p.name }));
   const rows = db.query(`SELECT u.id,u.nama,u.wa_normalized,e.program_slug
     FROM enrollments e JOIN users u ON u.id=e.user_id
