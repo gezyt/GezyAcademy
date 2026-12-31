@@ -961,3 +961,29 @@ html[data-theme="light"] .footer-inner nav a:hover { color: var(--ink); }
 html[data-theme="light"] .program-delete-confirm,
 html[data-theme="light"] .program-delete-marked { background: rgba(229,72,77,0.08); }
 .admin-program-card .btn { width: auto; margin-top: 0; }
+
+/* Tombol Buka LMS sidebar admin (0.9.7): hijau timbul 3D gaya tombol
+   peserta (.btn-lms), pasangan tombol Kembali ke Academy di LMS.
+   Desktop: tombol penuh di bawah menu sidebar. HP: ikut bar bawah
+   sebagai ikon + label kecil, tetap hijau 3D ringkas. */
+.admin-lms-btn { margin-top: 0.7rem; width: 100%; box-sizing: border-box; order: 9; }
+@media (max-width: 760px) {
+  /* Bar bawah HP: 9 item tidak muat selebar layar, jadi bar digeser
+     menyamping (sebelumnya item kanan terpotong) dan tombol Buka LMS
+     ditaruh paling depan supaya langsung terlihat tanpa menggeser. */
+  .admin-sidebar nav {
+    justify-content: flex-start; overflow-x: auto; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .admin-sidebar nav::-webkit-scrollbar { display: none; }
+  .admin-sidebar .admin-side-item { flex: 0 0 auto; white-space: nowrap; }
+  .admin-lms-btn {
+    order: -1; margin-top: 0; margin-right: 0.35rem; width: auto; flex: 0 0 auto;
+    flex-direction: column; gap: 0.1rem; white-space: nowrap;
+    padding: 0.3rem 0.5rem; border-radius: 12px;
+    font-size: 0.62rem; text-align: center; line-height: 1.15;
+    box-shadow: 0 3px 0 #14532d, 0 8px 16px rgba(22,163,74,.4), inset 0 1px 0 rgba(255,255,255,.45);
+  }
+  .admin-lms-btn:hover { box-shadow: 0 4px 0 #14532d, 0 10px 18px rgba(22,163,74,.45), inset 0 1px 0 rgba(255,255,255,.5); }
+  .admin-lms-btn:active { box-shadow: 0 1px 0 #14532d, 0 5px 10px rgba(22,163,74,.35), inset 0 1px 0 rgba(255,255,255,.35); }
+}

@@ -434,6 +434,22 @@ export function sortedPrograms(content: SiteContent): Program[] {
 }
 
 /**
+ * Tautan LMS untuk tombol "Buka LMS" di panel admin (0.9.7): field
+ * "Tautan LMS (privat)" per kartu penawaran di Isi Penawaran — sumber
+ * yang sama dengan tombol peserta lunas. Alamat callback di Penghubung
+ * LMS bukan tautan buka (itu alamat balik OAuth), jadi tidak dipakai.
+ * Diambil yang pertama terisi menurut urutan tampil; semua kosong =
+ * "" dan tombol admin disembunyikan.
+ */
+export function firstLmsLink(content: SiteContent): string {
+  for (const program of sortedPrograms(content)) {
+    const link = (program.lmsLink ?? "").trim();
+    if (link) return link;
+  }
+  return "";
+}
+
+/**
  * Program yang tampil di halaman publik (landing + pilihan daftar):
  * hanya kartu berstatus Terbitkan (published) DAN status pendaftarannya
  * bukan Belum dibuka (nonaktif). Kartu Draf dan kartu lama Belum dibuka

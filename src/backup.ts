@@ -59,6 +59,13 @@ export function restoreFromBytes(db: Database, bytes: Uint8Array): { tables: num
           db.exec(`DELETE FROM ${t}`);
           db.exec(`INSERT INTO ${t} (${cols.join(",")}) SELECT ${cols.join(",")} FROM restore_src.${t}`);
         }
+        // Backup lama (sebelum 0.9.7) tidak memuat kode/token admin LMS;
+        // jangan biarkan token admin lama tetap hidup sesudah restore.
+        if (!tables.includes("oauth_admin_tokens")
+            && db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='oauth_admin_tokens'").get()) {
+          db.exec("DELETE FROM oauth_admin_codes");
+          db.exec("DELETE FROM oauth_admin_tokens");
+        }
         db.exec("COMMIT");
       } catch (e) {
         db.exec("ROLLBACK");

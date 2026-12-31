@@ -130,7 +130,7 @@ export function renderAdminReferral(
       totalRewardAktif: number;
     };
   },
-  opts: { csrf: string; message?: string; error?: string },
+  opts: { csrf: string; message?: string; error?: string; lmsLink?: string },
 ): string {
   const settings = content.referral;
   const topRows = data.top
@@ -197,7 +197,7 @@ export function renderAdminReferral(
   <main class="admin-main admin-main-wide">
     ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
     ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
-    ${adminNav(opts.csrf, "referral")}
+    ${adminNav(opts.csrf, "referral", opts.lmsLink)}
     <p class="table-muted">Pengaturan poin saat ini (versi terbit): <strong>${esc(settings.percent)}%</strong> dari harga final teman yang lunas · minimal tukar <strong>${esc(formatRupiah(settings.minRedeem))}</strong> · potongan maksimal <strong>${esc(settings.maxDiscountPercent)}%</strong> harga. Persentase, batas tukar, dan <strong>teks promosi siap salin</strong> diubah di <a href="/admin#referral">Isi Penawaran → Referral</a>, lalu Simpan Draft → Pratinjau → Terbitkan.</p>
 
     <section class="summary-grid">

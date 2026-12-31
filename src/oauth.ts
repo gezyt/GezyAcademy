@@ -1,6 +1,13 @@
 // Penyedia login+data untuk GezyLMS pelatihan (28 Des 2026, kata Pak Gun).
 // Academy jadi induk akun peserta; LMS masuk dengan akun yang sama,
 // tanpa GezyID/GezyLogin. Satu klien: LMS pelatihan.
+// Admin Academy (0.9.7, kata Pak Gun 31 Des 2026): sesi panel admin
+// (/admin kata sandi) juga bisa masuk LMS lewat klien yang sama dengan
+// klaim kontrak tetap di bawah; LMS memetakannya jadi ADMIN lokal hanya
+// di mode pelatihan. Admin BUKAN peserta: tidak masuk Directory API,
+// dan kode/tokennya disimpan di tabel oauth_admin_* terpisah karena
+// oauth_codes/oauth_tokens ber-FK ke users (admin tidak punya baris
+// users, dan membuatkan baris peserta palsu akan mengotori data).
 // Pengaturan dari /admin (0.8.0, kata Pak Gun 29 Des 2026): secret di-hash
 // sha256 di tabel lms_client_settings, tampil sekali saat dibuat/diganti.
 // Bila DB kosong, fallback env LMS_CLIENT_SECRET + LMS_REDIRECT_URI
@@ -70,13 +77,28 @@ export function paidPrograms(db: Database, userId: number): string[] {
 export function claimsFor(db: Database, userId: number) {
   const user = getUserById(db, userId);
   if (!user || user.status !== "active" || user.lms_access !== 1) return null;
+  const programs = paidPrograms(db, user.id);
+  // Peserta belum lunas ditolak (0.9.7): sebelumnya authorize peserta
+  // belum lunas lolos dengan programs=[] dan hanya Directory yang
+  // menyaring; kini authorize/token/userinfo menolaknya langsung.
+  if (programs.length === 0) return null;
   return {
     sub: String(user.id), name: user.nama, username: user.wa_normalized,
-    roles: ["student"], programs: paidPrograms(db, user.id),
+    roles: ["student"], programs,
   };
 }
 
-export function authorize(db: Database, request: Request, userId: number | null): Response {
+/** Klaim kontrak admin Academy untuk LMS pelatihan (tetap, jangan ubah). */
+export function adminClaims() {
+  return {
+    sub: "admin", name: "Admin Gezy Academy", username: "admin",
+    roles: ["admin"], programs: [] as string[],
+  };
+}
+
+export function authorize(
+  db: Database, request: Request, userId: number | null, isAdmin = false,
+): Response {
   const cfg = oauthConfig(db);
   if (!cfg.enabled) return json({ error: "oauth_disabled" }, 404);
   const q = new URL(request.url).searchParams;
@@ -86,16 +108,24 @@ export function authorize(db: Database, request: Request, userId: number | null)
       || q.get("code_challenge_method") !== "S256" || !q.get("code_challenge")) {
     return json({ error: "invalid_request" }, 400);
   }
-  if (!userId) {
+  // Sesi admin menang atas sesi peserta di browser yang sama: tombol
+  // "Buka LMS" di panel admin harus selalu masuk sebagai admin, bukan
+  // tertolak/tertukar akun peserta yang kebetulan ikut login.
+  if (!isAdmin && !userId) {
     const next = `/oauth/authorize?${q.toString()}`;
     return new Response(null, { status: 302, headers: { location: `/masuk?next=${encodeURIComponent(next)}` } });
   }
-  const claims = claimsFor(db, userId);
-  if (!claims) return json({ error: "access_denied" }, 403);
+  if (!isAdmin && !claimsFor(db, userId!)) return json({ error: "access_denied" }, 403);
   const code = b64url(randomBytes(32));
-  db.query("INSERT INTO oauth_codes (code_hash,user_id,redirect_uri,code_challenge,nonce,expires_at) VALUES (?,?,?,?,?,?)")
-    .run(sha256(code), userId, redirectUri, q.get("code_challenge"), q.get("nonce") ?? "",
-      new Date(Date.now() + 5 * 60_000).toISOString());
+  if (isAdmin) {
+    db.query("INSERT INTO oauth_admin_codes (code_hash,redirect_uri,code_challenge,nonce,expires_at) VALUES (?,?,?,?,?)")
+      .run(sha256(code), redirectUri, q.get("code_challenge"), q.get("nonce") ?? "",
+        new Date(Date.now() + 5 * 60_000).toISOString());
+  } else {
+    db.query("INSERT INTO oauth_codes (code_hash,user_id,redirect_uri,code_challenge,nonce,expires_at) VALUES (?,?,?,?,?,?)")
+      .run(sha256(code), userId, redirectUri, q.get("code_challenge"), q.get("nonce") ?? "",
+        new Date(Date.now() + 5 * 60_000).toISOString());
+  }
   const url = new URL(redirectUri);
   url.searchParams.set("code", code);
   if (q.get("state")) url.searchParams.set("state", q.get("state")!);
@@ -110,31 +140,61 @@ export async function token(db: Database, request: Request): Promise<Response> {
       || form.get("client_id") !== LMS_CLIENT_ID) return json({ error: "invalid_client" }, 401);
 
   if (form.get("grant_type") === "refresh_token") {
+    const refreshHash = sha256(form.get("refresh_token") ?? "");
     const row = db.query("SELECT user_id,expires_at FROM oauth_tokens WHERE refresh_hash=?")
-      .get(sha256(form.get("refresh_token") ?? "")) as { user_id: number; expires_at: string } | null;
-    if (!row || new Date(row.expires_at).getTime() < Date.now()) return json({ error: "invalid_grant" }, 400);
-    return issueTokens(db, row.user_id, "", request);
+      .get(refreshHash) as { user_id: number; expires_at: string } | null;
+    if (row) {
+      if (new Date(row.expires_at).getTime() < Date.now()) return json({ error: "invalid_grant" }, 400);
+      return issueTokens(claimsFor(db, row.user_id), "", request,
+        (access, refresh, expiresAt) => db.query(
+          "INSERT INTO oauth_tokens (access_hash,refresh_hash,user_id,expires_at) VALUES (?,?,?,?)",
+        ).run(sha256(access), sha256(refresh), row.user_id, expiresAt));
+    }
+    const adminRow = db.query("SELECT expires_at FROM oauth_admin_tokens WHERE refresh_hash=?")
+      .get(refreshHash) as { expires_at: string } | null;
+    if (!adminRow || new Date(adminRow.expires_at).getTime() < Date.now())
+      return json({ error: "invalid_grant" }, 400);
+    return issueTokens(adminClaims(), "", request,
+      (access, refresh, expiresAt) => db.query(
+        "INSERT INTO oauth_admin_tokens (access_hash,refresh_hash,expires_at) VALUES (?,?,?)",
+      ).run(sha256(access), sha256(refresh), expiresAt));
   }
   if (form.get("grant_type") !== "authorization_code") return json({ error: "unsupported_grant_type" }, 400);
   const codeHash = sha256(form.get("code") ?? "");
   const row = db.query("SELECT * FROM oauth_codes WHERE code_hash=?").get(codeHash) as
     { user_id: number; redirect_uri: string; code_challenge: string; nonce: string; expires_at: string } | null;
+  const adminRow = row ? null : db.query("SELECT * FROM oauth_admin_codes WHERE code_hash=?").get(codeHash) as
+    { redirect_uri: string; code_challenge: string; nonce: string; expires_at: string } | null;
   db.query("DELETE FROM oauth_codes WHERE code_hash=?").run(codeHash);
-  if (!row || new Date(row.expires_at).getTime() < Date.now()
-      || row.redirect_uri !== form.get("redirect_uri")) return json({ error: "invalid_grant" }, 400);
+  db.query("DELETE FROM oauth_admin_codes WHERE code_hash=?").run(codeHash);
+  const codeRow = row ?? adminRow;
+  if (!codeRow || new Date(codeRow.expires_at).getTime() < Date.now()
+      || codeRow.redirect_uri !== form.get("redirect_uri")) return json({ error: "invalid_grant" }, 400);
   const verifier = form.get("code_verifier") ?? "";
-  if (b64url(createHash("sha256").update(verifier).digest()) !== row.code_challenge)
+  if (b64url(createHash("sha256").update(verifier).digest()) !== codeRow.code_challenge)
     return json({ error: "invalid_grant" }, 400);
-  return issueTokens(db, row.user_id, row.nonce, request);
+  if (adminRow) {
+    return issueTokens(adminClaims(), adminRow.nonce, request,
+      (access, refresh, expiresAt) => db.query(
+        "INSERT INTO oauth_admin_tokens (access_hash,refresh_hash,expires_at) VALUES (?,?,?)",
+      ).run(sha256(access), sha256(refresh), expiresAt));
+  }
+  return issueTokens(claimsFor(db, row!.user_id), row!.nonce, request,
+    (access, refresh, expiresAt) => db.query(
+      "INSERT INTO oauth_tokens (access_hash,refresh_hash,user_id,expires_at) VALUES (?,?,?,?)",
+    ).run(sha256(access), sha256(refresh), row!.user_id, expiresAt));
 }
 
-function issueTokens(db: Database, userId: number, nonce: string, request: Request): Response {
-  const claims = claimsFor(db, userId);
+function issueTokens(
+  claims: ReturnType<typeof claimsFor> | ReturnType<typeof adminClaims>,
+  nonce: string,
+  request: Request,
+  store: (access: string, refresh: string, expiresAt: string) => void,
+): Response {
   if (!claims) return json({ error: "access_denied" }, 403);
   const access = b64url(randomBytes(32));
   const refresh = b64url(randomBytes(32));
-  db.query("INSERT INTO oauth_tokens (access_hash,refresh_hash,user_id,expires_at) VALUES (?,?,?,?)")
-    .run(sha256(access), sha256(refresh), userId, new Date(Date.now() + 7 * 86400_000).toISOString());
+  store(access, refresh, new Date(Date.now() + 7 * 86400_000).toISOString());
   const now = Math.floor(Date.now() / 1000);
   const fwdHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
   const fwdProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
@@ -145,30 +205,35 @@ function issueTokens(db: Database, userId: number, nonce: string, request: Reque
   return json({ access_token: access, id_token: idToken, refresh_token: refresh, token_type: "Bearer", expires_in: 900 });
 }
 
-function bearerUser(db: Database, request: Request): number | null {
-  const auth = request.headers.get("authorization") ?? "";
-  if (!auth.startsWith("Bearer ")) return null;
+/** Klaim pemilik access token (peserta lunas atau admin), null bila tidak sah. */
+function claimsForAccessToken(db: Database, accessToken: string) {
+  const accessHash = sha256(accessToken);
   const row = db.query("SELECT user_id,expires_at FROM oauth_tokens WHERE access_hash=?")
-    .get(sha256(auth.slice(7))) as { user_id: number; expires_at: string } | null;
-  if (!row || new Date(row.expires_at).getTime() < Date.now()) return null;
-  return row.user_id;
+    .get(accessHash) as { user_id: number; expires_at: string } | null;
+  if (row) {
+    return new Date(row.expires_at).getTime() >= Date.now() ? claimsFor(db, row.user_id) : null;
+  }
+  const adminRow = db.query("SELECT expires_at FROM oauth_admin_tokens WHERE access_hash=?")
+    .get(accessHash) as { expires_at: string } | null;
+  return adminRow && new Date(adminRow.expires_at).getTime() >= Date.now() ? adminClaims() : null;
 }
 
 export function userinfo(db: Database, request: Request): Response {
-  const userId = bearerUser(db, request);
-  const claims = userId ? claimsFor(db, userId) : null;
+  const auth = request.headers.get("authorization") ?? "";
+  const claims = auth.startsWith("Bearer ") ? claimsForAccessToken(db, auth.slice(7)) : null;
   return claims ? json(claims) : json({ error: "invalid_token" }, 401);
 }
 
 export async function verify(db: Database, request: Request): Promise<Response> {
   const body = await request.json().catch(() => ({})) as { token?: string };
-  const row = body.token ? db.query("SELECT user_id,expires_at FROM oauth_tokens WHERE access_hash=?")
-    .get(sha256(body.token)) as { user_id: number; expires_at: string } | null : null;
-  const claims = row && new Date(row.expires_at).getTime() >= Date.now() ? claimsFor(db, row.user_id) : null;
+  const claims = body.token ? claimsForAccessToken(db, body.token) : null;
   return claims ? json({ active: true, ...claims }) : json({ active: false }, 401);
 }
 
-/** Directory pelatihan: program aktif + peserta lunas per program. */
+/**
+ * Directory pelatihan: program aktif + peserta lunas per program.
+ * Admin Academy sengaja TIDAK dimasukkan sebagai peserta (0.9.7).
+ */
 export function directory(db: Database, request: Request): Response {
   const cfg = oauthConfig(db);
   const auth = request.headers.get("authorization") ?? "";

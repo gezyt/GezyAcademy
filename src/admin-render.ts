@@ -12,19 +12,27 @@ export function adminLayout(title: string, body: string): string {
 <title>${esc(title)} — Admin Gezy Academy</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.9.6">
+<link rel="stylesheet" href="/styles.css?v=0.9.7">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.9.6" defer></script>
+<script src="/app.js?v=0.9.7" defer></script>
 </body>
 </html>`;
 }
 
-export function adminNav(csrf: string, active: string): string {
+export function adminNav(csrf: string, active: string, lmsLink = ""): string {
   const item = (href: string, icon: string, label: string, key: string) =>
     `<a class="admin-side-item ${active === key ? "is-active" : ""}" href="${href}"><span class="admin-side-icon" aria-hidden="true">${icon}</span><span>${label}</span></a>`;
+  // Tombol "Buka LMS" admin (0.9.7): hijau timbul 3D gaya tombol peserta
+  // (.btn-lms), pasangan tombol "Kembali ke Academy" di LMS. Href dari
+  // field Tautan LMS privat kartu penawaran terbit (firstLmsLink);
+  // kosong = tombol sembunyi. Sesi admin yang sedang login membuat
+  // authorize di LMS masuk sebagai admin.
+  const lmsButton = lmsLink.trim()
+    ? `<a class="btn btn-lms admin-lms-btn" href="${esc(lmsLink.trim())}" rel="noopener"><span class="admin-side-icon" aria-hidden="true">🎓</span><span>Buka LMS</span></a>`
+    : "";
   return `<aside class="admin-sidebar" aria-label="Navigasi admin"><nav>
     ${item("/admin/ringkasan", "📊", "Ringkasan", "ringkasan")}
     ${item("/admin", "📝", "Isi Penawaran", "konten")}
@@ -34,6 +42,7 @@ export function adminNav(csrf: string, active: string): string {
     ${item("/admin/referral", "🤝", "Referral & Poin", "referral")}
     ${item("/admin/backup", "💾", "Backup & Restore", "backup")}
     ${item("/admin/penghubung-lms", "🔗", "Penghubung LMS", "penghubung")}
+    ${lmsButton}
   </nav></aside>`;
 }
 
@@ -77,7 +86,7 @@ function textArea(name: string, value: string, max: number, rows = 3): string {
   return `<textarea name="${esc(name)}" maxlength="${max}" rows="${rows}">${esc(value)}</textarea>`;
 }
 
-export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDirty: boolean; message?: string; error?: string }): string {
+export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDirty: boolean; message?: string; error?: string; lmsLink?: string }): string {
   const programs = sortedPrograms(content);
   const bonus = [...content.bonusCatalog].sort((a, b) => a.order - b.order);
   const faqs = sortedFaqs(content);
@@ -157,7 +166,7 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
       ${field("Catatan bonus (opsional)", textInput(`${prefix}bonus`, values.bonusNote, LIMITS.bonusNote))}
       <div class="form-grid">
         ${field("Tautan kelas live Meet/Zoom (privat)", textInput(`${prefix}class_link`, values.classLink, LIMITS.classLink), "Hanya tampil di dashboard peserta yang sudah lunas. Kosongkan bila belum ada.")}
-        ${field("Tautan LMS (privat)", textInput(`${prefix}lms_link`, values.lmsLink, LIMITS.classLink), "Hanya tampil di dashboard peserta yang sudah lunas. Kosongkan bila belum ada.")}
+        ${field("Tautan LMS (privat)", textInput(`${prefix}lms_link`, values.lmsLink, LIMITS.classLink), "Hanya tampil di dashboard peserta yang sudah lunas. Tautan pertama yang terisi (sesudah diterbitkan) juga menjadi tombol Buka LMS di sidebar panel admin. Kosongkan bila belum ada.")}
       </div>
       <label class="check-field"><input type="checkbox" name="${prefix}highlight" value="1" ${values.highlight ? "checked" : ""}> Tonjolkan kartu ini</label>
       <label class="check-field"><input type="checkbox" name="${prefix}bonus_eligible" value="1" ${values.bonusEligible ? "checked" : ""}> Peserta lunas berhak klaim 1 aplikasi bonus</label>
@@ -241,7 +250,7 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
           : "Draft sama dengan versi terbit. Belum ada perubahan yang menunggu."
       }
     </p>
-    ${adminNav(opts.csrf, "konten")}
+    ${adminNav(opts.csrf, "konten", opts.lmsLink)}
     <div class="admin-actions">
       <a class="btn btn-ghost" href="/?pratinjau=1" target="_blank" rel="noopener">Pratinjau Draft</a>
       <form method="post" action="/admin/terbitkan">
@@ -375,6 +384,7 @@ export function renderAdminPeserta(
     proofs?: Map<number, PaymentProof>;
     claims?: Map<number, BonusClaim>;
     certificates?: Map<number, Certificate>;
+    lmsLink?: string;
   },
 ): string {
   const programs = sortedPrograms(content);
@@ -536,7 +546,7 @@ export function renderAdminPeserta(
   <main class="admin-main admin-main-wide">
     ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
     ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
-    ${adminNav(opts.csrf, "peserta")}
+    ${adminNav(opts.csrf, "peserta", opts.lmsLink)}
     <div class="admin-actions">
       <a class="btn btn-primary" href="${esc(csvHref)}">Ekspor CSV</a>
     </div>
@@ -575,7 +585,7 @@ export function renderAdminPeserta(
 export function renderAdminPenghubungLms(opts: {
   csrf: string; enabled: boolean; source: "database" | "env" | "belum";
   redirectUri: string; updatedAt?: string; newSecret?: string;
-  message?: string; error?: string;
+  message?: string; error?: string; lmsLink?: string;
 }): string {
   const status = opts.enabled
     ? `Aktif — sumber pengaturan: ${opts.source === "database" ? "database (diatur dari halaman ini)" : "variabel lingkungan (.env)"}`
@@ -584,11 +594,12 @@ export function renderAdminPenghubungLms(opts: {
   <main class="admin-main">
     ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
     ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
-    ${adminNav(opts.csrf, "penghubung")}
+    ${adminNav(opts.csrf, "penghubung", opts.lmsLink)}
     <section class="admin-section">
       <h2>Penghubung LMS Pelatihan</h2>
       <p>Status: <strong>${esc(status)}</strong></p>
       <p>Client ID: <code>gezylms-pelatihan</code>${opts.updatedAt ? ` · Terakhir diubah ${esc(opts.updatedAt)}` : ""}</p>
+      <p>Peserta lunas masuk LMS dengan akun Academy yang sama. Admin yang sedang login panel ini juga bisa masuk LMS sebagai admin lewat tombol hijau <strong>Buka LMS</strong> di sidebar — tombol itu muncul bila field <strong>Tautan LMS (privat)</strong> di Isi Penawaran sudah terisi dan diterbitkan.</p>
       ${opts.newSecret ? `<div class="form-success" role="alert">
         <p><strong>Secret baru — salin sekarang, hanya ditampilkan sekali ini.</strong>
         Academy hanya menyimpan hash-nya, jadi secret ini tidak bisa dilihat lagi.

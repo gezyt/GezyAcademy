@@ -54,7 +54,7 @@ ${wave("bg-wave-3", 245, 50)}
 // supaya tidak berkedip.
 export function themeInitScript(): string {
   // Berkas terpisah, bukan inline: CSP script-src 'self' memblokir inline.
-  return `<script src="/theme-init.js?v=0.9.6"></script>`;
+  return `<script src="/theme-init.js?v=0.9.7"></script>`;
 }
 
 export function themeToggleButton(): string {
@@ -71,13 +71,13 @@ export function layout(title: string, body: string, opts: { preview?: boolean } 
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.9.6">
+<link rel="stylesheet" href="/styles.css?v=0.9.7">
 </head>
 <body>
 ${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js?v=0.9.6" defer></script>
+<script src="/app.js?v=0.9.7" defer></script>
 </body>
 </html>`;
 }
@@ -158,7 +158,7 @@ export function participantSidebar(active: string, csrf: string): string {
 }
 
 export function participantFooter(): string {
-  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.6</p></footer>`;
+  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.7</p></footer>`;
 }
 
 export function footer(content: SiteContent): string {
@@ -178,7 +178,7 @@ export function footer(content: SiteContent): string {
       <a href="/admin">Panel Admin</a>
     </nav>
   </div>
-  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.6</p></div>
+  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.7</p></div>
 </footer>`;
 }
 

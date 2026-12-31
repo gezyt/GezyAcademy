@@ -1,7 +1,7 @@
 import { Elysia } from "elysia";
 import type { Database } from "bun:sqlite";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { LIMITS, visibleBonus, type Program, type ProgramStatus, type SiteContent } from "./content";
+import { firstLmsLink, LIMITS, visibleBonus, type Program, type ProgramStatus, type SiteContent } from "./content";
 import { getContent, publishDraft, saveDraft } from "./db";
 import { adminNav, renderAdmin, renderAdminLogin, renderAdminPenghubungLms, renderAdminPeserta } from "./admin-render";
 import { animatedBackground, bellButton, renderLanding, renderNotFound, themeInitScript, themeToggleButton } from "./render";
@@ -83,7 +83,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.9.6";
+export const VERSION = "0.9.7";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -575,8 +575,12 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
     return entry.count > max;
   }
 
+  // Tautan tombol "Buka LMS" sidebar admin (0.9.7): field Tautan LMS
+  // privat kartu terbit pertama yang terisi; kosong = tombol sembunyi.
+  const adminLmsLink = () => firstLmsLink(getContent(db).published);
+
   const app = new Elysia()
-    .get("/oauth/authorize", ({ request }) => oauth.authorize(db, request, getUserSession(db, request)?.user.id ?? null))
+    .get("/oauth/authorize", ({ request }) => oauth.authorize(db, request, getUserSession(db, request)?.user.id ?? null, getSession(db, request) !== null))
     .post("/oauth/token", ({ request }) => oauth.token(db, request))
     .get("/oauth/userinfo", ({ request }) => oauth.userinfo(db, request))
     .post("/oauth/verify", ({ request }) => oauth.verify(db, request))
@@ -1193,7 +1197,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
           : query.pesan === "terbit"
             ? "Draft sudah diterbitkan. Halaman penawaran kini menampilkan versi terbaru."
             : undefined;
-      return htmlResponse(renderAdmin(draft, { csrf: session.csrf, draftDirty, message }));
+      return htmlResponse(renderAdmin(draft, { csrf: session.csrf, draftDirty, message, lmsLink: adminLmsLink() }));
     })
     .post("/admin/simpan", ({ request, body }) => {
       const session = getSession(db, request);
@@ -1216,6 +1220,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
             csrf: session.csrf,
             draftDirty,
             error: err instanceof Error ? err.message : "Isian tidak sah.",
+            lmsLink: adminLmsLink(),
           }),
           400,
         );
@@ -1241,6 +1246,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
           renderAdmin(draft, {
             csrf: session.csrf,
             draftDirty,
+            lmsLink: adminLmsLink(),
             error: `Kartu "${removedProtected.name}" tidak bisa diterbitkan sebagai terhapus karena sudah ada peserta/pembayaran yang tercatat. Ubah status terbitnya menjadi Draf atau status pendaftarannya menjadi Belum dibuka agar tidak tampil di halaman publik.`,
           }),
           400,
@@ -1308,6 +1314,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
           proofs: latestProofsByEnrollment(db),
           claims: claimsByEnrollment(db),
           certificates: certificatesByEnrollment(db),
+          lmsLink: adminLmsLink(),
         }),
       );
     })
@@ -1615,7 +1622,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const cfg = oauth.oauthConfig(db);
       const row = oauth.getLmsSettings(db);
       return htmlResponse(renderAdminPenghubungLms({
-        csrf: session.csrf, enabled: cfg.enabled, source: cfg.source,
+        csrf: session.csrf, enabled: cfg.enabled, source: cfg.source, lmsLink: adminLmsLink(),
         redirectUri: row?.redirect_uri || cfg.redirects[0] || "",
         updatedAt: row?.updated_at,
         message: query.pesan === "tersimpan" ? "Alamat callback tersimpan."
@@ -1650,7 +1657,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
         const secret = oauth.rotateLmsSecret(db, redirectUri);
         const cfg = oauth.oauthConfig(db);
         return htmlResponse(renderAdminPenghubungLms({
-          csrf: session.csrf, enabled: cfg.enabled, source: cfg.source,
+          csrf: session.csrf, enabled: cfg.enabled, source: cfg.source, lmsLink: adminLmsLink(),
           redirectUri, updatedAt: oauth.getLmsSettings(db)?.updated_at, newSecret: secret,
         }));
       }
@@ -1663,10 +1670,10 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const msg = query.pesan === "restore-ok" ? "Restore selesai. Database kini berisi data dari berkas backup; salinan pra-restore tersimpan di samping database."
         : undefined;
       const err = typeof query.gagal === "string" ? query.gagal : undefined;
-      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.9.6"></head>
+      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.9.7"></head>
 <body class="admin-body">${animatedBackground()}<header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Backup & Restore</span>${bellButton()}${themeToggleButton()}<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${session.csrf}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
 <main class="admin-main">${msg ? `<p class="form-success" role="status">${msg}</p>` : ""}${err ? `<p class="form-error" role="alert">${err}</p>` : ""}
-${adminNav(session.csrf, "backup")}
+${adminNav(session.csrf, "backup", adminLmsLink())}
 <section class="admin-section"><h2>Backup</h2><p>Unduh salinan lengkap database (peserta, enrollment, pembayaran, sertifikat, kupon, referral, isi penawaran).</p>
 <p><a class="btn btn-primary" href="/admin/backup/unduh">Unduh Backup Database</a></p></section>
 <section class="admin-section"><h2>Restore</h2><p>Unggah berkas backup Gezy Academy. Isi database saat ini diganti isi backup; salinan pra-restore otomatis tersimpan di samping database. Sesi peserta dan admin ikut terganti.</p>
@@ -1675,7 +1682,7 @@ ${adminNav(session.csrf, "backup")}
 <label class="form-field"><span>Berkas backup (.db)</span><input type="file" name="backup" accept=".db,.sqlite" required></label>
 <label class="check-field"><input type="checkbox" name="konfirmasi" value="1" required> Saya paham isi database saat ini akan diganti isi berkas backup ini.</label>
 <button class="btn btn-primary" type="submit">Restore Database</button></form></section>
-</main><script src="/app.js?v=0.9.6" defer></script></body></html>`);
+</main><script src="/app.js?v=0.9.7" defer></script></body></html>`);
     })
     .get("/admin/backup/unduh", ({ request }) => {
       if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
@@ -1713,7 +1720,7 @@ ${adminNav(session.csrf, "backup")}
       );
       return htmlResponse(
         renderAdminRingkasan(adminSummary(db), unpaid, {
-          csrf: session.csrf,
+          csrf: session.csrf, lmsLink: adminLmsLink(),
           message: query.pesan === "diingatkan" ? "Peserta ditandai sudah diingatkan." : undefined,
         }),
       );
@@ -1734,7 +1741,7 @@ ${adminNav(session.csrf, "backup")}
       const error =
         typeof query.gagal === "string" ? query.gagal.slice(0, 300) : undefined;
       return htmlResponse(
-        renderAdminKupon(published, listCoupons(db), { csrf: session.csrf, message, error }),
+        renderAdminKupon(published, listCoupons(db), { csrf: session.csrf, message, error, lmsLink: adminLmsLink() }),
       );
     })
     .post("/admin/kupon", ({ request, body }) => {
@@ -1809,7 +1816,7 @@ ${adminNav(session.csrf, "backup")}
       if (!session) return redirect("/admin/login");
       return htmlResponse(
         renderAdminKlaimBonus(listClaims(db), {
-          csrf: session.csrf,
+          csrf: session.csrf, lmsLink: adminLmsLink(),
           message: query.pesan === "klaim-diperbarui" ? "Status klaim bonus diperbarui." : undefined,
         }),
       );
@@ -2001,6 +2008,7 @@ ${adminNav(session.csrf, "backup")}
           },
           {
             csrf: session.csrf,
+            lmsLink: adminLmsLink(),
             message,
             error: typeof query.gagal === "string" ? query.gagal.slice(0, 300) : undefined,
           },

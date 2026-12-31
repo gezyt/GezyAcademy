@@ -70,6 +70,15 @@ export function openDb(path: string): Database {
     CREATE TABLE IF NOT EXISTS oauth_tokens (
       access_hash TEXT PRIMARY KEY, refresh_hash TEXT NOT NULL UNIQUE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at TEXT NOT NULL);
+    -- Kode/token admin Academy untuk LMS pelatihan (0.9.7): terpisah dari
+    -- tabel peserta karena admin tidak punya baris users (FK di atas).
+    CREATE TABLE IF NOT EXISTS oauth_admin_codes (
+      code_hash TEXT PRIMARY KEY,
+      redirect_uri TEXT NOT NULL, code_challenge TEXT NOT NULL, nonce TEXT NOT NULL DEFAULT '',
+      expires_at TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS oauth_admin_tokens (
+      access_hash TEXT PRIMARY KEY, refresh_hash TEXT NOT NULL UNIQUE,
+      expires_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS notifications (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       recipient_kind TEXT NOT NULL CHECK (recipient_kind IN ('admin', 'user')),

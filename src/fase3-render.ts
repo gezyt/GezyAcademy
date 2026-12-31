@@ -20,7 +20,7 @@ function adminHeader(title: string, csrf: string): string {
 export function renderAdminRingkasan(
   summary: AdminSummary,
   unpaid: ParticipantRow[],
-  opts: { csrf: string; message?: string; error?: string },
+  opts: { csrf: string; message?: string; error?: string; lmsLink?: string },
 ): string {
   const cards: [string, string][] = [
     ["Total peserta", String(summary.totalPeserta)],
@@ -58,7 +58,7 @@ export function renderAdminRingkasan(
   <main class="admin-main admin-main-wide">
     ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
     ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
-    ${adminNav(opts.csrf, "ringkasan")}
+    ${adminNav(opts.csrf, "ringkasan", opts.lmsLink)}
     <section class="summary-grid">
       ${cards
         .map(
@@ -103,7 +103,7 @@ export function renderAdminRingkasan(
 export function renderAdminKupon(
   content: SiteContent,
   coupons: Coupon[],
-  opts: { csrf: string; message?: string; error?: string },
+  opts: { csrf: string; message?: string; error?: string; lmsLink?: string },
 ): string {
   const programs = sortedPrograms(content);
   const programName = (slug: string | null) =>
@@ -137,7 +137,7 @@ export function renderAdminKupon(
   <main class="admin-main admin-main-wide">
     ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
     ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
-    ${adminNav(opts.csrf, "kupon")}
+    ${adminNav(opts.csrf, "kupon", opts.lmsLink)}
     <section class="admin-section">
       <h2>Buat Kupon Baru</h2>
       <form method="post" action="/admin/kupon" class="admin-form glass daftar-card">
@@ -188,7 +188,7 @@ export function renderAdminKupon(
 
 export function renderAdminKlaimBonus(
   claims: ClaimRow[],
-  opts: { csrf: string; message?: string; error?: string },
+  opts: { csrf: string; message?: string; error?: string; lmsLink?: string },
 ): string {
   const rows = claims
     .map((c) => {
@@ -226,7 +226,7 @@ export function renderAdminKlaimBonus(
   <main class="admin-main admin-main-wide">
     ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
     ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
-    ${adminNav(opts.csrf, "klaim")}
+    ${adminNav(opts.csrf, "klaim", opts.lmsLink)}
     <p class="table-muted">Peserta program berbonus (Penawaran 2) yang sudah lunas memilih 1 aplikasi bonus dari dashboard mereka. Ubah statusnya di sini sampai selesai diserahkan.</p>
     ${
       claims.length
