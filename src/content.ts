@@ -78,6 +78,11 @@ export interface SectionTexts {
   bonusTitle: string;
   bonusLead: string;
   howTitle: string;
+  costTitle: string;
+  costLead: string;
+  scheduleTitle: string;
+  scheduleLead: string;
+  testimonialTitle: string;
   faqTitle: string;
   ctaTitle: string;
   ctaText: string;
@@ -95,6 +100,13 @@ export const DEFAULT_SECTIONS: SectionTexts = {
   bonusLead:
     "Peserta boleh memilih 1 aplikasi dari katalog bonus untuk dipakai dan dioprek. Katalog dapat berubah mengikuti kesiapan aplikasi.",
   howTitle: "Cara belajar",
+  costTitle: "Soal biaya tambahan, biar tidak kaget di tengah jalan",
+  costLead:
+    "Harga penawaran adalah biaya pelatihannya. Untuk menjalankan aplikasi Anda sendiri nanti ada biaya VPS, domain, dan layanan AI yang ditanggung peserta. Estimasi kasarnya:",
+  scheduleTitle: "Jadwal batch 1",
+  scheduleLead:
+    "Empat sesi live bersama mentor, selebihnya pendampingan dan diskusi lewat WhatsApp dan LMS sampai aplikasi Anda online.",
+  testimonialTitle: "Testimoni peserta",
   faqTitle: "Sering ditanyakan",
   ctaTitle: "Siap mulai dari ngobrol, jadi aplikasi?",
   ctaText:
@@ -110,6 +122,11 @@ export const EMPTY_SECTIONS: SectionTexts = {
   bonusTitle: "",
   bonusLead: "",
   howTitle: "",
+  costTitle: "",
+  costLead: "",
+  scheduleTitle: "",
+  scheduleLead: "",
+  testimonialTitle: "",
   faqTitle: "",
   ctaTitle: "",
   ctaText: "",
@@ -129,9 +146,104 @@ export function resolveSections(content: SiteContent): SectionTexts {
     bonusTitle: pick(raw.bonusTitle, DEFAULT_SECTIONS.bonusTitle),
     bonusLead: pick(raw.bonusLead, DEFAULT_SECTIONS.bonusLead),
     howTitle: pick(raw.howTitle, DEFAULT_SECTIONS.howTitle),
+    costTitle: pick(raw.costTitle, DEFAULT_SECTIONS.costTitle),
+    costLead: pick(raw.costLead, DEFAULT_SECTIONS.costLead),
+    scheduleTitle: pick(raw.scheduleTitle, DEFAULT_SECTIONS.scheduleTitle),
+    scheduleLead: pick(raw.scheduleLead, DEFAULT_SECTIONS.scheduleLead),
+    testimonialTitle: pick(raw.testimonialTitle, DEFAULT_SECTIONS.testimonialTitle),
     faqTitle: pick(raw.faqTitle, DEFAULT_SECTIONS.faqTitle),
     ctaTitle: pick(raw.ctaTitle, DEFAULT_SECTIONS.ctaTitle),
     ctaText: pick(raw.ctaText, DEFAULT_SECTIONS.ctaText),
+  };
+}
+
+
+/**
+ * Info biaya tambahan, jadwal batch, testimoni, dan dokumen legal
+ * (0.9.8, keputusan Pak Gun 31 Des 2026 dari mockup diperbarui).
+ * Kosong = teks bawaan DEFAULT_INFO berisi keputusan itu; admin
+ * mengisi hanya yang mau diganti di /admin Isi Penawaran.
+ */
+export interface InfoTexts {
+  vpsCost: string;
+  domainCost: string;
+  aiCost: string;
+  batchPeriod: string;
+  liveSessions: string;
+  sessionDuration: string;
+  recording: string;
+  certificate: string;
+  testimonialText: string;
+  termsText: string;
+  privacyText: string;
+  refundText: string;
+}
+
+export const DEFAULT_INFO: InfoTexts = {
+  vpsCost: "Rp200.000–Rp1.200.000 per tahun",
+  domainCost: "Rp10.000–Rp50.000 per tahun",
+  aiCost: "Rp0 (gratis) – Rp400.000 per bulan, sesuai kebutuhan",
+  batchPeriod: "15 Januari – 15 April 2027",
+  liveSessions: "4 kali sesi live; sisanya pendampingan di WhatsApp dan LMS",
+  sessionDuration: "Rata-rata 90 menit per sesi live",
+  recording: "Ada, rekaman sesi live tersedia untuk peserta",
+  certificate: "Ada, sertifikat untuk peserta yang menyelesaikan pelatihan",
+  testimonialText:
+    "Testimoni peserta pertama akan tampil di sini setelah batch perdana selesai. Kami tidak mengarang testimoni — yang tampil nanti adalah kata peserta sungguhan, dengan izin mereka.",
+  termsText: [
+    "Gezy Academy adalah pelatihan vibe-coding membuat aplikasi berbasis web untuk guru dan umum, diselenggarakan oleh PakGun (GezyTech). Kontak resmi penyelenggara adalah admin Gezy Academy melalui WhatsApp yang tertera di halaman ini.",
+    "Batch 1 berjalan 15 Januari – 15 April 2027: 4 kali sesi live rata-rata 90 menit, selebihnya pendampingan lewat WhatsApp dan LMS. Rekaman sesi live tersedia untuk peserta, dan sertifikat diberikan kepada peserta yang menyelesaikan pelatihan.",
+    "Biaya pelatihan sesuai penawaran yang dipilih saat mendaftar. Instruksi pembayaran disampaikan admin sesudah pendaftaran; akses kelas dan LMS dibuka setelah pembayaran terkonfirmasi.",
+    "Peserta Penawaran 2 boleh memilih 1 aplikasi dari katalog bonus. Aplikasi bonus boleh dipakai dan dioprek untuk kebutuhan sendiri atau instansi peserta, dan disesuaikan dengan kebutuhan kelas, sekolah, atau tempat kerja. Tidak boleh dijual ulang atau menyebarluaskan source-nya. Katalog bonus dapat berubah mengikuti kesiapan aplikasi, dan lisensi asal aplikasi tetap berlaku dan disampaikan apa adanya.",
+    "Biaya tambahan untuk menjalankan aplikasi peserta sendiri — VPS (estimasi Rp200.000–Rp1.200.000 per tahun), domain (Rp10.000–Rp50.000 per tahun), dan layanan AI (Rp0–Rp400.000 per bulan) — ditanggung peserta dan tidak termasuk biaya pelatihan.",
+    "Gezy Academy adalah pelatihan independen dan bukan program resmi Meta. Nama dan merek lain yang disebut adalah milik pemiliknya masing-masing.",
+  ].join("\n\n"),
+  privacyText: [
+    "Data yang dikumpulkan saat pendaftaran adalah nama, nomor WhatsApp, dan data akun yang Anda buat sendiri.",
+    "Data dipakai untuk akses LMS dan kelas, info jadwal dan pendampingan, serta komunikasi pembayaran.",
+    "Nomor WhatsApp peserta tidak dibagikan ke pihak lain untuk pemasaran.",
+    "Peserta dapat meminta perbaikan atau penghapusan datanya dengan menghubungi admin Gezy Academy melalui WhatsApp.",
+  ].join("\n\n"),
+  refundText: [
+    "Apabila pelatihan dibatalkan oleh penyelenggara, biaya pelatihan yang sudah dibayar dikembalikan 100%.",
+    "Apabila peserta membatalkan keikutsertaannya sebelum kegiatan dimulai sama sekali, biaya pelatihan yang sudah dibayar dikembalikan 50%.",
+    "Pengajuan pengembalian dana disampaikan ke admin Gezy Academy melalui WhatsApp dengan menyertakan nama dan nomor WhatsApp yang dipakai saat mendaftar.",
+  ].join("\n\n"),
+};
+
+export const EMPTY_INFO: InfoTexts = {
+  vpsCost: "",
+  domainCost: "",
+  aiCost: "",
+  batchPeriod: "",
+  liveSessions: "",
+  sessionDuration: "",
+  recording: "",
+  certificate: "",
+  testimonialText: "",
+  termsText: "",
+  privacyText: "",
+  refundText: "",
+};
+
+/** Info yang tampil: isian admin, kosong jatuh ke bawaan keputusan. */
+export function resolveInfo(content: SiteContent): InfoTexts {
+  const raw = (content.info ?? {}) as Partial<InfoTexts>;
+  const pick = (value: unknown, fallback: string) =>
+    typeof value === "string" && value.trim() !== "" ? value.trim() : fallback;
+  return {
+    vpsCost: pick(raw.vpsCost, DEFAULT_INFO.vpsCost),
+    domainCost: pick(raw.domainCost, DEFAULT_INFO.domainCost),
+    aiCost: pick(raw.aiCost, DEFAULT_INFO.aiCost),
+    batchPeriod: pick(raw.batchPeriod, DEFAULT_INFO.batchPeriod),
+    liveSessions: pick(raw.liveSessions, DEFAULT_INFO.liveSessions),
+    sessionDuration: pick(raw.sessionDuration, DEFAULT_INFO.sessionDuration),
+    recording: pick(raw.recording, DEFAULT_INFO.recording),
+    certificate: pick(raw.certificate, DEFAULT_INFO.certificate),
+    testimonialText: pick(raw.testimonialText, DEFAULT_INFO.testimonialText),
+    termsText: pick(raw.termsText, DEFAULT_INFO.termsText),
+    privacyText: pick(raw.privacyText, DEFAULT_INFO.privacyText),
+    refundText: pick(raw.refundText, DEFAULT_INFO.refundText),
   };
 }
 
@@ -158,6 +270,7 @@ export interface SiteContent {
   };
   referral: ReferralSettings;
   sections: SectionTexts;
+  info: InfoTexts;
 }
 
 export const LIMITS = {
@@ -187,6 +300,9 @@ export const LIMITS = {
   referralPromoText: 1000,
   sectionTitle: 120,
   sectionLead: 320,
+  infoLine: 160,
+  testimonialText: 600,
+  legalText: 4000,
 } as const;
 
 export function seedContent(): SiteContent {
@@ -195,11 +311,11 @@ export function seedContent(): SiteContent {
       badge: "Pelatihan online/live untuk guru dan umum",
       title: "Dari Ngobrol, Jadi Aplikasi.",
       subtitle:
-        "Gezy Academy adalah pelatihan vibe-coding membuat aplikasi berbasis web, dibimbing langsung dari pengalaman nyata membangun ekosistem Gezy. Belajar live lewat Google Meet/Zoom, materi dan tugas di LMS, praktik dari masalah kerja Anda sendiri.",
+        "Gezy Academy adalah pelatihan vibe-coding membuat aplikasi berbasis web — contohnya CBT, LMS, administrasi pembelajaran, Blog, dan MPI — untuk guru dan umum, dibimbing langsung dari pengalaman membangun ekosistem aplikasi Gezy. Pilih Penawaran 1 (Rp199.000), atau Penawaran 2 (Rp399.000) dengan bonus 1 aplikasi Gezy.",
       ctaText: "Daftar Sekarang",
       secondaryCtaText: "Lihat Bonus Aplikasi",
       chips: ["Online/live Google Meet & Zoom", "Materi & tugas di LMS", "Untuk guru dan umum"],
-      promoBanner: "Batch perdana Gezy Academy — harga perkenalan, kuota dan jadwal diumumkan menyusul.",
+      promoBanner: "Batch 1: 15 Januari – 15 April 2027 — harga perkenalan, 4 kali sesi live, sisanya pendampingan di WhatsApp dan LMS.",
       registrationOpen: true,
     },
     programs: [
@@ -219,11 +335,12 @@ export function seedContent(): SiteContent {
           "Menggunakan Cloudflare: domain, DNS, subdomain, HTTPS, cache, dan proxy",
           "Stack aplikasi pilihan: Bun + Elysia + MariaDB",
           "Pasang aplikasi di VPS dengan Nginx (domain + HTTPS) dan PM2 (tetap hidup, lihat log)",
-          "Praktik: satu aplikasi web Anda online",
+          "Difasilitasi membuat akun Muse dan agentic AI sampai punya",
+          "Praktik: satu aplikasi web Anda online, termasuk membuat jadwal KBM via vibe-coding",
         ],
         price: 199000,
         compareAtPrice: null,
-        scheduleText: "Jadwal batch diumumkan menyusul",
+        scheduleText: "Batch 1: 15 Januari – 15 April 2027 · 4x sesi live",
         quota: null,
         status: "aktif",
         published: true,
@@ -249,7 +366,7 @@ export function seedContent(): SiteContent {
         ],
         price: 399000,
         compareAtPrice: null,
-        scheduleText: "Jadwal batch diumumkan menyusul",
+        scheduleText: "Batch 1: 15 Januari – 15 April 2027 · 4x sesi live",
         quota: null,
         status: "aktif",
         published: true,
@@ -287,18 +404,18 @@ export function seedContent(): SiteContent {
         order: 3,
       },
       {
-        id: "gezylogin",
-        name: "GezyLogin",
-        description: "Login terpusat (SSO) dan direktori pengguna untuk menghubungkan banyak aplikasi.",
+        id: "gezyid",
+        name: "GezyID",
+        description: "Identitas dan login terpusat (SSO) serta direktori pengguna untuk menghubungkan banyak aplikasi Gezy.",
         category: "Ekosistem",
         visible: true,
         order: 4,
       },
       {
-        id: "gezybrand",
-        name: "GezyBrand",
-        description: "Situs profil dan katalog produk untuk menampilkan layanan atau produk Anda.",
-        category: "Profil & Katalog",
+        id: "gezyservice",
+        name: "GezyService",
+        description: "Layanan aplikasi sekolah siap pakai tanpa urus server: katalog layanan, pemesanan, dan tagihan.",
+        category: "Layanan",
         visible: true,
         order: 5,
       },
@@ -339,6 +456,27 @@ export function seedContent(): SiteContent {
           "Bukan. Gezy Academy adalah pelatihan independen yang mengajarkan pemanfaatan Muse berdasarkan pengalaman praktik mentor, bukan program resmi Meta.",
         order: 5,
       },
+      {
+        id: "faq-biaya-lain",
+        question: "Selain biaya pelatihan, ada biaya lain tidak?",
+        answer:
+          "Ada, dan kami sampaikan dari awal supaya tidak kaget: biaya VPS, domain, dan layanan AI untuk menjalankan aplikasi Anda sendiri ditanggung peserta. Estimasi kasarnya VPS Rp200.000–Rp1.200.000 per tahun, domain Rp10.000–Rp50.000 per tahun, dan layanan AI Rp0 (gratis) sampai Rp400.000 per bulan sesuai kebutuhan.",
+        order: 6,
+      },
+      {
+        id: "faq-rekaman-sertifikat",
+        question: "Belajarnya lewat apa? Ada rekaman dan sertifikat?",
+        answer:
+          "Batch 1 berjalan 15 Januari – 15 April 2027: 4 kali sesi live lewat Google Meet/Zoom rata-rata 90 menit, selebihnya pendampingan dan diskusi di WhatsApp dan LMS. Rekaman sesi live tersedia untuk peserta, dan ada sertifikat untuk peserta yang menyelesaikan pelatihan.",
+        order: 7,
+      },
+      {
+        id: "faq-cara-membayar",
+        question: "Bagaimana cara membayar dan kapan akses dibuka?",
+        answer:
+          "Setelah mendaftar, instruksi pembayaran disampaikan admin. Akses kelas dan LMS dibuka setelah pembayaran terkonfirmasi. Ketentuan pengembalian dana ada di halaman Kebijakan Refund di bagian bawah halaman ini.",
+        order: 8,
+      },
     ],
     settings: {
       adminWhatsapp: "",
@@ -347,6 +485,7 @@ export function seedContent(): SiteContent {
     },
     referral: { ...DEFAULT_REFERRAL },
     sections: { ...EMPTY_SECTIONS },
+    info: { ...EMPTY_INFO },
   };
 }
 
@@ -399,9 +538,29 @@ export function normalizeContent(content: SiteContent): SiteContent {
     bonusTitle: cleanSection(rawSections.bonusTitle, LIMITS.sectionTitle),
     bonusLead: cleanSection(rawSections.bonusLead, LIMITS.sectionLead),
     howTitle: cleanSection(rawSections.howTitle, LIMITS.sectionTitle),
+    costTitle: cleanSection(rawSections.costTitle, LIMITS.sectionTitle),
+    costLead: cleanSection(rawSections.costLead, LIMITS.sectionLead),
+    scheduleTitle: cleanSection(rawSections.scheduleTitle, LIMITS.sectionTitle),
+    scheduleLead: cleanSection(rawSections.scheduleLead, LIMITS.sectionLead),
+    testimonialTitle: cleanSection(rawSections.testimonialTitle, LIMITS.sectionTitle),
     faqTitle: cleanSection(rawSections.faqTitle, LIMITS.sectionTitle),
     ctaTitle: cleanSection(rawSections.ctaTitle, LIMITS.sectionTitle),
     ctaText: cleanSection(rawSections.ctaText, LIMITS.sectionLead),
+  };
+  const rawInfo = (content.info ?? {}) as Partial<InfoTexts>;
+  content.info = {
+    vpsCost: cleanSection(rawInfo.vpsCost, LIMITS.infoLine),
+    domainCost: cleanSection(rawInfo.domainCost, LIMITS.infoLine),
+    aiCost: cleanSection(rawInfo.aiCost, LIMITS.infoLine),
+    batchPeriod: cleanSection(rawInfo.batchPeriod, LIMITS.infoLine),
+    liveSessions: cleanSection(rawInfo.liveSessions, LIMITS.infoLine),
+    sessionDuration: cleanSection(rawInfo.sessionDuration, LIMITS.infoLine),
+    recording: cleanSection(rawInfo.recording, LIMITS.infoLine),
+    certificate: cleanSection(rawInfo.certificate, LIMITS.infoLine),
+    testimonialText: cleanSection(rawInfo.testimonialText, LIMITS.testimonialText),
+    termsText: cleanSection(rawInfo.termsText, LIMITS.legalText),
+    privacyText: cleanSection(rawInfo.privacyText, LIMITS.legalText),
+    refundText: cleanSection(rawInfo.refundText, LIMITS.legalText),
   };
   for (const program of content.programs ?? []) {
     if (typeof program.published !== "boolean") {

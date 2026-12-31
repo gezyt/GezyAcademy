@@ -2,6 +2,7 @@ import {
   formatRupiah,
   sortedFaqs,
   publicPrograms,
+  resolveInfo,
   resolveSections,
   visibleBonus,
   type Program,
@@ -54,7 +55,7 @@ ${wave("bg-wave-3", 245, 50)}
 // supaya tidak berkedip.
 export function themeInitScript(): string {
   // Berkas terpisah, bukan inline: CSP script-src 'self' memblokir inline.
-  return `<script src="/theme-init.js?v=0.9.7"></script>`;
+  return `<script src="/theme-init.js?v=0.9.8"></script>`;
 }
 
 export function themeToggleButton(): string {
@@ -71,13 +72,13 @@ export function layout(title: string, body: string, opts: { preview?: boolean } 
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.9.7">
+<link rel="stylesheet" href="/styles.css?v=0.9.8">
 </head>
 <body>
 ${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js?v=0.9.7" defer></script>
+<script src="/app.js?v=0.9.8" defer></script>
 </body>
 </html>`;
 }
@@ -158,7 +159,7 @@ export function participantSidebar(active: string, csrf: string): string {
 }
 
 export function participantFooter(): string {
-  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.7</p></footer>`;
+  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.8</p></footer>`;
 }
 
 export function footer(content: SiteContent): string {
@@ -174,11 +175,14 @@ export function footer(content: SiteContent): string {
       <a href="/#level">Penawaran &amp; Harga</a>
       <a href="/#bonus">Katalog Bonus</a>
       <a href="/#faq">FAQ</a>
+      <a href="/syarat">Syarat &amp; Ketentuan</a>
+      <a href="/privasi">Kebijakan Privasi</a>
+      <a href="/refund">Kebijakan Refund</a>
       ${wa ? `<a href="${esc(wa)}" rel="noopener">Hubungi Admin via WhatsApp</a>` : ""}
       <a href="/admin">Panel Admin</a>
     </nav>
   </div>
-  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.7</p></div>
+  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.8</p></div>
 </footer>`;
 }
 
@@ -225,11 +229,11 @@ function programCard(content: SiteContent, program: Program): string {
 }
 
 const PROOF_APPS = [
-  { name: "GezyLogin", desc: "Login terpusat (SSO) dan direktori pengguna untuk seluruh aplikasi Gezy." },
+  { name: "GezyID", desc: "Identitas dan login terpusat (SSO) serta direktori pengguna untuk seluruh aplikasi Gezy." },
   { name: "GezyTeach", desc: "Pendamping guru: jurnal mengajar, absensi, dan pengelolaan kelas." },
   { name: "GezyCBT", desc: "Ujian berbasis komputer yang dipakai untuk penilaian di sekolah." },
-  { name: "GezyKBM", desc: "LMS untuk pembelajaran online: materi, tugas, dan kelas jarak jauh." },
-  { name: "GezyBrand", desc: "Situs profil dan katalog produk dengan panel admin sendiri." },
+  { name: "GezyLMS", desc: "LMS untuk pembelajaran online: materi, tugas, dan kelas jarak jauh." },
+  { name: "GezyService", desc: "Layanan aplikasi sekolah siap pakai tanpa urus server, dengan katalog dan tagihan." },
 ];
 
 export function renderLanding(
@@ -246,6 +250,7 @@ export function renderLanding(
     .sort((a, b) => (a.price ?? 0) - (b.price ?? 0))[0];
   const wa = waLink(content.settings.adminWhatsapp, "Halo admin Gezy Academy, saya ingin bertanya tentang pelatihan.");
   const sections = resolveSections(content);
+  const info = resolveInfo(content);
 
   const body = `
 ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
@@ -345,6 +350,33 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
     </div>
   </section>
 
+  <section class="section" id="biaya-jadwal">
+    <div class="section-inner">
+      <div class="two-col">
+        <article class="glass info-card">
+          <h2>${esc(sections.costTitle)}</h2>
+          <p>${esc(sections.costLead)}</p>
+          <ul class="plain-list">
+            <li><strong>VPS:</strong> ${esc(info.vpsCost)}</li>
+            <li><strong>Domain:</strong> ${esc(info.domainCost)}</li>
+            <li><strong>Layanan AI:</strong> ${esc(info.aiCost)}</li>
+          </ul>
+        </article>
+        <article class="glass info-card">
+          <h2>${esc(sections.scheduleTitle)}</h2>
+          <p>${esc(sections.scheduleLead)}</p>
+          <ul class="plain-list">
+            <li><strong>Periode:</strong> ${esc(info.batchPeriod)}</li>
+            <li><strong>Sesi live:</strong> ${esc(info.liveSessions)}</li>
+            <li><strong>Durasi:</strong> ${esc(info.sessionDuration)}</li>
+            <li><strong>Rekaman:</strong> ${esc(info.recording)}</li>
+            <li><strong>Sertifikat:</strong> ${esc(info.certificate)}</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
   <section class="section" id="bonus">
     <div class="section-inner">
       <h2>${esc(sections.bonusTitle)}</h2>
@@ -361,13 +393,24 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
           .join("")}
       </div>
       <article class="glass info-card bonus-terms">
-        <h3>Syarat bonus, ringkas</h3>
-        <ul class="plain-list">
-          <li>Aplikasi boleh dipakai dan dioprek untuk kebutuhan sendiri atau instansi peserta.</li>
-          <li>Tidak boleh dijual ulang atau menyebarluaskan source-nya.</li>
-          <li>Biaya VPS dan domain ditanggung peserta.</li>
-          <li>Lisensi asal aplikasi tetap berlaku dan disampaikan apa adanya.</li>
-        </ul>
+        <h3>Syarat bonus</h3>
+        <div class="two-col">
+          <div>
+            <h4>Boleh</h4>
+            <ul class="check-list">
+              <li>Dipakai dan dioprek untuk keperluan sendiri atau instansi Anda.</li>
+              <li>Disesuaikan dengan kebutuhan kelas, sekolah, atau tempat kerja Anda.</li>
+            </ul>
+          </div>
+          <div>
+            <h4>Tidak boleh</h4>
+            <ul class="plain-list">
+              <li>Dijual ulang atau menyebarluaskan source-nya.</li>
+              <li>Biaya VPS dan domain untuk menjalankannya ditanggung peserta.</li>
+            </ul>
+          </div>
+        </div>
+        <p>Katalog bonus dapat berubah mengikuti kesiapan aplikasi. Lisensi asal aplikasi tetap berlaku dan disampaikan apa adanya.</p>
       </article>
     </div>
   </section>
@@ -386,11 +429,25 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
   <section class="section" id="mentor">
     <div class="section-inner">
       <article class="glass mentor-card">
-        <div class="mentor-avatar" aria-hidden="true">PG</div>
+        <img class="mentor-logo" src="/logo-gezytech.png?v=0.9.8" alt="Logo GezyTech" width="104" height="104">
         <div>
           <h2>Belajar langsung dari PakGun</h2>
-          <p>PakGun adalah penulis buku <em>Ngobrol, Jadi Aplikasi</em> dan pembangun ekosistem Gezy: GezyLogin, GezyTeach, GezyCBT, GezyKBM, dan GezyBrand. Pelatihan ini membagikan cara kerja yang sama dengan yang dipakai membangun aplikasi-aplikasi tersebut, dengan bahasa sehari-hari yang mudah diikuti.</p>
+          <p>PakGun adalah penulis buku <em>Ngobrol, Jadi Aplikasi</em> dan pembangun ekosistem Gezy: GezyID, GezyTeach, GezyCBT, GezyLMS, dan GezyService. Pelatihan ini membagikan cara kerja yang sama dengan yang dipakai membangun aplikasi-aplikasi tersebut, dengan bahasa sehari-hari yang mudah diikuti, termasuk untuk yang belum pernah coding.</p>
+          <ul class="check-list mentor-credentials">
+            <li>Penulis buku <em>Ngobrol, Jadi Aplikasi</em></li>
+            <li>Pembangun ekosistem aplikasi Gezy yang dipakai sungguhan di sekolah</li>
+          </ul>
         </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="section" id="testimoni">
+    <div class="section-inner narrow">
+      <article class="glass info-card testimonial-card">
+        <h2>${esc(sections.testimonialTitle)}</h2>
+        <p>${esc(info.testimonialText)}</p>
+        <p class="program-meta">Nama &amp; asal peserta: menunggu peserta pertama · Aplikasi yang berhasil dibuat: menunggu peserta pertama</p>
       </article>
     </div>
   </section>
@@ -427,6 +484,39 @@ ${footer(content)}
   <a class="btn btn-primary" href="#level">${esc(content.hero.ctaText)}</a>
 </div>`;
   return layout("Gezy Academy — Dari Ngobrol, Jadi Aplikasi", body, opts);
+}
+
+export type LegalKind = "syarat" | "privasi" | "refund";
+
+export function renderLegalPage(content: SiteContent, kind: LegalKind): string {
+  const info = resolveInfo(content);
+  const doc =
+    kind === "syarat"
+      ? { title: "Syarat & Ketentuan", text: info.termsText }
+      : kind === "privasi"
+        ? { title: "Kebijakan Privasi", text: info.privacyText }
+        : { title: "Kebijakan Refund", text: info.refundText };
+  const paragraphs = doc.text
+    .split(/\n\s*\n/)
+    .map((para) => para.trim())
+    .filter(Boolean)
+    .map((para) => `<p>${esc(para)}</p>`)
+    .join("");
+  const body = `
+${header(content)}
+<main>
+  <section class="section">
+    <div class="section-inner narrow">
+      <article class="glass info-card legal-card">
+        <h1>${esc(doc.title)}</h1>
+        ${paragraphs}
+        <p><a href="/">← Kembali ke beranda</a></p>
+      </article>
+    </div>
+  </section>
+</main>
+${footer(content)}`;
+  return layout(`${doc.title} — Gezy Academy`, body);
 }
 
 export function renderNotFound(): string {

@@ -4,7 +4,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { firstLmsLink, LIMITS, visibleBonus, type Program, type ProgramStatus, type SiteContent } from "./content";
 import { getContent, publishDraft, saveDraft } from "./db";
 import { adminNav, renderAdmin, renderAdminLogin, renderAdminPenghubungLms, renderAdminPeserta } from "./admin-render";
-import { animatedBackground, bellButton, renderLanding, renderNotFound, themeInitScript, themeToggleButton } from "./render";
+import { animatedBackground, bellButton, renderLanding, renderLegalPage, renderNotFound, themeInitScript, themeToggleButton } from "./render";
 import { renderDashboard, renderDaftarForm, renderMasuk, renderProfil } from "./user-render";
 import {
   listNotifications,
@@ -83,7 +83,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.9.7";
+export const VERSION = "0.9.8";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -282,6 +282,26 @@ export function applyAdminForm(
     faqTitle: clean(str(body, "section_faq_title"), next.sections?.faqTitle ?? "", LIMITS.sectionTitle),
     ctaTitle: clean(str(body, "section_cta_title"), next.sections?.ctaTitle ?? "", LIMITS.sectionTitle),
     ctaText: clean(str(body, "section_cta_text"), next.sections?.ctaText ?? "", LIMITS.sectionLead),
+    costTitle: clean(str(body, "section_cost_title"), next.sections?.costTitle ?? "", LIMITS.sectionTitle),
+    costLead: clean(str(body, "section_cost_lead"), next.sections?.costLead ?? "", LIMITS.sectionLead),
+    scheduleTitle: clean(str(body, "section_schedule_title"), next.sections?.scheduleTitle ?? "", LIMITS.sectionTitle),
+    scheduleLead: clean(str(body, "section_schedule_lead"), next.sections?.scheduleLead ?? "", LIMITS.sectionLead),
+    testimonialTitle: clean(str(body, "section_testimonial_title"), next.sections?.testimonialTitle ?? "", LIMITS.sectionTitle),
+  };
+  // Biaya/jadwal/testimoni/legal (0.9.8): kosong = bawaan keputusan.
+  next.info = {
+    vpsCost: clean(str(body, "info_vps_cost"), next.info?.vpsCost ?? "", LIMITS.infoLine),
+    domainCost: clean(str(body, "info_domain_cost"), next.info?.domainCost ?? "", LIMITS.infoLine),
+    aiCost: clean(str(body, "info_ai_cost"), next.info?.aiCost ?? "", LIMITS.infoLine),
+    batchPeriod: clean(str(body, "info_batch_period"), next.info?.batchPeriod ?? "", LIMITS.infoLine),
+    liveSessions: clean(str(body, "info_live_sessions"), next.info?.liveSessions ?? "", LIMITS.infoLine),
+    sessionDuration: clean(str(body, "info_session_duration"), next.info?.sessionDuration ?? "", LIMITS.infoLine),
+    recording: clean(str(body, "info_recording"), next.info?.recording ?? "", LIMITS.infoLine),
+    certificate: clean(str(body, "info_certificate"), next.info?.certificate ?? "", LIMITS.infoLine),
+    testimonialText: clean(str(body, "info_testimonial"), next.info?.testimonialText ?? "", LIMITS.testimonialText),
+    termsText: clean(str(body, "info_terms"), next.info?.termsText ?? "", LIMITS.legalText),
+    privacyText: clean(str(body, "info_privacy"), next.info?.privacyText ?? "", LIMITS.legalText),
+    refundText: clean(str(body, "info_refund"), next.info?.refundText ?? "", LIMITS.legalText),
   };
   if (str(body, "hero_title") !== undefined) {
     next.hero.registrationOpen = str(body, "hero_open") === "1";
@@ -600,6 +620,12 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
     .get("/favicon.svg", async () => new Response(Bun.file(`${publicDir}/favicon.svg`), {
         headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400", ...SECURITY_HEADERS },
       }))
+    .get("/logo-gezytech.png", async () => new Response(Bun.file(`${publicDir}/logo-gezytech.png`), {
+        headers: { "content-type": "image/png", "cache-control": "public, max-age=86400", ...SECURITY_HEADERS },
+      }))
+    .get("/syarat", () => htmlResponse(renderLegalPage(getContent(db).published, "syarat")))
+    .get("/privasi", () => htmlResponse(renderLegalPage(getContent(db).published, "privasi")))
+    .get("/refund", () => htmlResponse(renderLegalPage(getContent(db).published, "refund")))
     .get("/theme-init.js", async () => {
       const file = Bun.file(`${publicDir}/theme-init.js`);
       return new Response(file, {
@@ -1670,7 +1696,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const msg = query.pesan === "restore-ok" ? "Restore selesai. Database kini berisi data dari berkas backup; salinan pra-restore tersimpan di samping database."
         : undefined;
       const err = typeof query.gagal === "string" ? query.gagal : undefined;
-      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.9.7"></head>
+      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.9.8"></head>
 <body class="admin-body">${animatedBackground()}<header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Backup & Restore</span>${bellButton()}${themeToggleButton()}<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${session.csrf}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
 <main class="admin-main">${msg ? `<p class="form-success" role="status">${msg}</p>` : ""}${err ? `<p class="form-error" role="alert">${err}</p>` : ""}
 ${adminNav(session.csrf, "backup", adminLmsLink())}
@@ -1682,7 +1708,7 @@ ${adminNav(session.csrf, "backup", adminLmsLink())}
 <label class="form-field"><span>Berkas backup (.db)</span><input type="file" name="backup" accept=".db,.sqlite" required></label>
 <label class="check-field"><input type="checkbox" name="konfirmasi" value="1" required> Saya paham isi database saat ini akan diganti isi berkas backup ini.</label>
 <button class="btn btn-primary" type="submit">Restore Database</button></form></section>
-</main><script src="/app.js?v=0.9.7" defer></script></body></html>`);
+</main><script src="/app.js?v=0.9.8" defer></script></body></html>`);
     })
     .get("/admin/backup/unduh", ({ request }) => {
       if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);

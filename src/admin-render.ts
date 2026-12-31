@@ -1,4 +1,5 @@
-import { DEFAULT_SECTIONS, formatRupiah, LIMITS, sortedFaqs, sortedPrograms, type SiteContent } from "./content";
+import { DEFAULT_INFO,
+  DEFAULT_SECTIONS, formatRupiah, LIMITS, sortedFaqs, sortedPrograms, type SiteContent } from "./content";
 import { displayWa, enrollmentFinalPrice, formatTanggal, type ParticipantRow } from "./users";
 import type { BonusClaim, Certificate, PaymentProof } from "./fase3";
 import { animatedBackground, avatarHtml, bellButton, esc, passwordInput, themeInitScript, themeToggleButton } from "./render";
@@ -12,12 +13,12 @@ export function adminLayout(title: string, body: string): string {
 <title>${esc(title)} — Admin Gezy Academy</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.9.7">
+<link rel="stylesheet" href="/styles.css?v=0.9.8">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.9.7" defer></script>
+<script src="/app.js?v=0.9.8" defer></script>
 </body>
 </html>`;
 }
@@ -25,7 +26,7 @@ ${body}
 export function adminNav(csrf: string, active: string, lmsLink = ""): string {
   const item = (href: string, icon: string, label: string, key: string) =>
     `<a class="admin-side-item ${active === key ? "is-active" : ""}" href="${href}"><span class="admin-side-icon" aria-hidden="true">${icon}</span><span>${label}</span></a>`;
-  // Tombol "Buka LMS" admin (0.9.7): hijau timbul 3D gaya tombol peserta
+  // Tombol "Buka LMS" admin (0.9.8): hijau timbul 3D gaya tombol peserta
   // (.btn-lms), pasangan tombol "Kembali ke Academy" di LMS. Href dari
   // field Tautan LMS privat kartu penawaran terbit (firstLmsLink);
   // kosong = tombol sembunyi. Sesi admin yang sedang login membuat
@@ -297,6 +298,32 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
           ${field("Judul ajakan penutup", textInput("section_cta_title", content.sections.ctaTitle, LIMITS.sectionTitle, DEFAULT_SECTIONS.ctaTitle))}
         </div>
         ${field("Kalimat ajakan penutup", textAreaPlaceholder("section_cta_text", content.sections.ctaText, LIMITS.sectionLead, 2, DEFAULT_SECTIONS.ctaText))}
+        <div class="form-grid">
+          ${field("Judul bagian biaya tambahan", textInput("section_cost_title", content.sections.costTitle, LIMITS.sectionTitle, DEFAULT_SECTIONS.costTitle))}
+          ${field("Judul bagian jadwal batch", textInput("section_schedule_title", content.sections.scheduleTitle, LIMITS.sectionTitle, DEFAULT_SECTIONS.scheduleTitle))}
+          ${field("Judul bagian testimoni", textInput("section_testimonial_title", content.sections.testimonialTitle, LIMITS.sectionTitle, DEFAULT_SECTIONS.testimonialTitle))}
+        </div>
+        ${field("Kalimat pengantar bagian biaya tambahan", textAreaPlaceholder("section_cost_lead", content.sections.costLead, LIMITS.sectionLead, 2, DEFAULT_SECTIONS.costLead))}
+        ${field("Kalimat pengantar bagian jadwal batch", textAreaPlaceholder("section_schedule_lead", content.sections.scheduleLead, LIMITS.sectionLead, 2, DEFAULT_SECTIONS.scheduleLead))}
+      </section>
+
+      <section class="admin-section">
+        <h2>Biaya Tambahan, Jadwal Batch, Testimoni &amp; Dokumen Legal</h2>
+        <p class="table-muted">Kosongkan kolom untuk memakai teks bawaan yang tertulis samar di dalam kolomnya (keputusan 31 Desember 2026). Dokumen legal tampil di halaman Syarat &amp; Ketentuan, Kebijakan Privasi, dan Kebijakan Refund; pisahkan paragraf dengan baris kosong.</p>
+        <div class="form-grid">
+          ${field("Estimasi biaya VPS", textInput("info_vps_cost", content.info.vpsCost, LIMITS.infoLine, DEFAULT_INFO.vpsCost))}
+          ${field("Estimasi biaya domain", textInput("info_domain_cost", content.info.domainCost, LIMITS.infoLine, DEFAULT_INFO.domainCost))}
+          ${field("Estimasi biaya layanan AI", textInput("info_ai_cost", content.info.aiCost, LIMITS.infoLine, DEFAULT_INFO.aiCost))}
+          ${field("Periode batch", textInput("info_batch_period", content.info.batchPeriod, LIMITS.infoLine, DEFAULT_INFO.batchPeriod))}
+          ${field("Sesi live", textInput("info_live_sessions", content.info.liveSessions, LIMITS.infoLine, DEFAULT_INFO.liveSessions))}
+          ${field("Durasi per sesi", textInput("info_session_duration", content.info.sessionDuration, LIMITS.infoLine, DEFAULT_INFO.sessionDuration))}
+          ${field("Rekaman sesi", textInput("info_recording", content.info.recording, LIMITS.infoLine, DEFAULT_INFO.recording))}
+          ${field("Sertifikat", textInput("info_certificate", content.info.certificate, LIMITS.infoLine, DEFAULT_INFO.certificate))}
+        </div>
+        ${field("Teks testimoni", textAreaPlaceholder("info_testimonial", content.info.testimonialText, LIMITS.testimonialText, 3, DEFAULT_INFO.testimonialText))}
+        ${field("Syarat & Ketentuan", textAreaPlaceholder("info_terms", content.info.termsText, LIMITS.legalText, 8, DEFAULT_INFO.termsText))}
+        ${field("Kebijakan Privasi", textAreaPlaceholder("info_privacy", content.info.privacyText, LIMITS.legalText, 6, DEFAULT_INFO.privacyText))}
+        ${field("Kebijakan Refund", textAreaPlaceholder("info_refund", content.info.refundText, LIMITS.legalText, 6, DEFAULT_INFO.refundText))}
       </section>
 
       <section class="admin-section">
