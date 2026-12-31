@@ -194,7 +194,7 @@ describe("Admin Academy masuk LMS pelatihan (0.9.7)", () => {
     expect(payload.sub).toBe("admin");
     expect(payload.name).toBe("Admin Gezy Academy");
     expect(payload.username).toBe("admin");
-    expect(payload.roles).toEqual(["admin"]);
+    expect(payload.roles).toEqual(["admin", "teacher"]);
     expect(payload.aud).toBe("gezylms-pelatihan");
     expect(payload.nonce).toBe("n-admin");
 
@@ -205,7 +205,7 @@ describe("Admin Academy masuk LMS pelatihan (0.9.7)", () => {
     expect(claims.sub).toBe("admin");
     expect(claims.name).toBe("Admin Gezy Academy");
     expect(claims.username).toBe("admin");
-    expect(claims.roles).toEqual(["admin"]);
+    expect(claims.roles).toEqual(["admin", "teacher"]);
 
     const verify = await app.handle(new Request("http://localhost/oauth/verify", {
       method: "POST", headers: { "content-type": "application/json" },
@@ -214,7 +214,7 @@ describe("Admin Academy masuk LMS pelatihan (0.9.7)", () => {
     expect(verify.status).toBe(200);
     const verified = await verify.json() as { active: boolean; roles: string[] };
     expect(verified.active).toBe(true);
-    expect(verified.roles).toEqual(["admin"]);
+    expect(verified.roles).toEqual(["admin", "teacher"]);
 
     // Refresh token admin menghasilkan token admin baru.
     const refreshed = await app.handle(new Request("http://localhost/oauth/token", {
@@ -226,7 +226,7 @@ describe("Admin Academy masuk LMS pelatihan (0.9.7)", () => {
     const refreshedTokens = await refreshed.json() as { access_token: string };
     const info2 = await app.handle(new Request("http://localhost/oauth/userinfo",
       { headers: { authorization: `Bearer ${refreshedTokens.access_token}` } }));
-    expect(((await info2.json()) as { roles: string[] }).roles).toEqual(["admin"]);
+    expect(((await info2.json()) as { roles: string[] }).roles).toEqual(["admin", "teacher"]);
 
     // Directory TIDAK memasukkan admin sebagai peserta.
     const dir = await app.handle(new Request("http://localhost/api/lms/directory",

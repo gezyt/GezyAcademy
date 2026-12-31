@@ -88,11 +88,13 @@ export function claimsFor(db: Database, userId: number) {
   };
 }
 
-/** Klaim kontrak admin Academy untuk LMS pelatihan (tetap, jangan ubah). */
+/** Klaim kontrak admin Academy untuk LMS pelatihan: admin
+ * sekaligus guru (0.9.9, kata Pak Gun 1 Jan 2027) supaya bisa
+ * membuat kelas/materi/tugas/kuis di LMS pelatihan. */
 export function adminClaims() {
   return {
     sub: "admin", name: "Admin Gezy Academy", username: "admin",
-    roles: ["admin"], programs: [] as string[],
+    roles: ["admin", "teacher"], programs: [] as string[],
   };
 }
 

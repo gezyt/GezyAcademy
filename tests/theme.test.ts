@@ -23,8 +23,8 @@ describe("tema gelap/terang (0.9.3)", () => {
       expect(html).toContain("☀️");
       // Script anti-kedip (berkas terpisah, CSP memblokir inline) jalan
       // sebelum stylesheet.
-      const initAt = html.indexOf('<script src="/theme-init.js?v=0.9.8"></script>');
-      const cssAt = html.indexOf("/styles.css?v=0.9.8");
+      const initAt = html.indexOf('<script src="/theme-init.js?v=0.9.9"></script>');
+      const cssAt = html.indexOf("/styles.css?v=0.9.9");
       expect(initAt).toBeGreaterThan(-1);
       expect(cssAt).toBeGreaterThan(initAt);
     }
@@ -43,7 +43,7 @@ describe("tema gelap/terang (0.9.3)", () => {
     for (const path of ["/admin", "/admin/peserta", "/admin/ringkasan", "/admin/backup", "/admin/penghubung-lms"]) {
       const html = await (await get(app, path, cookie)).text();
       expect(html).toContain("data-theme-toggle");
-      expect(html).toContain('<script src="/theme-init.js?v=0.9.8"></script>');
+      expect(html).toContain('<script src="/theme-init.js?v=0.9.9"></script>');
     }
   });
 

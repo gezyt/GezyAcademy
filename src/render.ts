@@ -55,7 +55,7 @@ ${wave("bg-wave-3", 245, 50)}
 // supaya tidak berkedip.
 export function themeInitScript(): string {
   // Berkas terpisah, bukan inline: CSP script-src 'self' memblokir inline.
-  return `<script src="/theme-init.js?v=0.9.8"></script>`;
+  return `<script src="/theme-init.js?v=0.9.9"></script>`;
 }
 
 export function themeToggleButton(): string {
@@ -72,13 +72,13 @@ export function layout(title: string, body: string, opts: { preview?: boolean } 
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.9.8">
+<link rel="stylesheet" href="/styles.css?v=0.9.9">
 </head>
 <body>
 ${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js?v=0.9.8" defer></script>
+<script src="/app.js?v=0.9.9" defer></script>
 </body>
 </html>`;
 }
@@ -159,7 +159,7 @@ export function participantSidebar(active: string, csrf: string): string {
 }
 
 export function participantFooter(): string {
-  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.8</p></footer>`;
+  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.9</p></footer>`;
 }
 
 export function footer(content: SiteContent): string {
@@ -182,7 +182,7 @@ export function footer(content: SiteContent): string {
       <a href="/admin">Panel Admin</a>
     </nav>
   </div>
-  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.8</p></div>
+  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.9.9</p></div>
 </footer>`;
 }
 
@@ -429,7 +429,7 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
   <section class="section" id="mentor">
     <div class="section-inner">
       <article class="glass mentor-card">
-        <img class="mentor-logo" src="/logo-gezytech.png?v=0.9.8" alt="Logo GezyTech" width="104" height="104">
+        <img class="mentor-logo" src="/logo-gezytech.png?v=0.9.9" alt="Logo GezyTech" width="104" height="104">
         <div>
           <h2>Belajar langsung dari PakGun</h2>
           <p>PakGun adalah penulis buku <em>Ngobrol, Jadi Aplikasi</em> dan pembangun ekosistem Gezy: GezyID, GezyTeach, GezyCBT, GezyLMS, dan GezyService. Pelatihan ini membagikan cara kerja yang sama dengan yang dipakai membangun aplikasi-aplikasi tersebut, dengan bahasa sehari-hari yang mudah diikuti, termasuk untuk yang belum pernah coding.</p>

@@ -222,7 +222,7 @@ describe("shell peserta (0.9.3)", () => {
       expect(html).toContain("Keluar");
       expect(html).toContain('class="user-footer"');
       expect(html).toContain("© 2026 GezyTech App · Dikembangkan oleh PakGun");
-      expect(html).toContain("Versi 0.9.8");
+      expect(html).toContain("Versi 0.9.9");
       expect(html).toContain(`is-active`);
       void active;
     }
