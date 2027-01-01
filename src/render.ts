@@ -60,7 +60,7 @@ ${wave("bg-wave-3", 245, 50)}
 // supaya tidak berkedip.
 export function themeInitScript(): string {
   // Berkas terpisah, bukan inline: CSP script-src 'self' memblokir inline.
-  return `<script src="/theme-init.js?v=0.10.2"></script>`;
+  return `<script src="/theme-init.js?v=0.10.3"></script>`;
 }
 
 export function themeToggleButton(): string {
@@ -100,13 +100,13 @@ export function layout(
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
 ${faviconLink(opts.headerLogo)}
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.10.2">
+<link rel="stylesheet" href="/styles.css?v=0.10.3">
 </head>
 <body>
 ${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js?v=0.10.2" defer></script>
+<script src="/app.js?v=0.10.3" defer></script>
 </body>
 </html>`;
 }
@@ -170,7 +170,11 @@ export function header(
 
 // Shell peserta pola keluarga Gezy (0.9.2): sidebar kiri fixed di
 // laptop, bar ikon bawah di HP; footer dua baris fixed di tengah.
-// Halaman publik/landing tidak memakai shell ini.
+// Sejak 0.10.3 (kata Pak Gun 1 Jan 2027: klik menu header dari
+// halaman peserta membuat sidebar hilang) landing + halaman legal +
+// Tambah Program ikut memakai sidebar ini bila peserta sedang login,
+// karena menu header Penawaran/Bonus/Cara Belajar/FAQ mengarah ke
+// bagian-bagian landing; pengunjung umum tetap tanpa sidebar.
 export function participantSidebar(active: string, csrf: string): string {
   const item = (href: string, icon: string, label: string, key: string) =>
     `<a class="admin-side-item ${active === key ? "is-active" : ""}" href="${href}"><span class="admin-side-icon" aria-hidden="true">${icon}</span><span>${label}</span></a>`;
@@ -187,12 +191,12 @@ export function participantSidebar(active: string, csrf: string): string {
 }
 
 export function participantFooter(): string {
-  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.2</p></footer>`;
+  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.3</p></footer>`;
 }
 
-export function footer(content: SiteContent): string {
+export function footer(content: SiteContent, opts: { participant?: boolean } = {}): string {
   const wa = waLink(content.settings.adminWhatsapp, "Halo admin Gezy Academy, saya ingin bertanya tentang pelatihan.");
-  return `<footer class="site-footer">
+  return `<footer class="site-footer${opts.participant ? " participant-site-footer" : ""}">
   <div class="footer-inner">
     <div>
       <div class="brand">${brandMark(resolveSections(content).headerLogo)}<span class="brand-text">Gezy<em>Academy</em></span></div>
@@ -210,7 +214,7 @@ export function footer(content: SiteContent): string {
       <a href="/admin">Panel Admin</a>
     </nav>
   </div>
-  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.2</p></div>
+  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.3</p></div>
 </footer>`;
 }
 
@@ -266,8 +270,12 @@ const PROOF_APPS = [
 
 export function renderLanding(
   content: SiteContent,
-  opts: { preview?: boolean; loggedIn?: boolean; user?: HeaderUser | null } = {},
+  opts: { preview?: boolean; loggedIn?: boolean; user?: HeaderUser | null; csrf?: string } = {},
 ): string {
+  // Peserta login: sidebar tetap tampil di landing (tujuan menu
+  // header Penawaran/Bonus/Cara Belajar/FAQ), isi + footer bergeser
+  // selebar sidebar. Butuh csrf sesi untuk tombol Keluar di sidebar.
+  const participant = Boolean(opts.loggedIn && opts.csrf);
   const programs = publicPrograms(content);
   const mainPrograms = programs.filter((p) => p.kind !== "mentoring");
   const mentoring = programs.find((p) => p.kind === "mentoring");
@@ -282,7 +290,8 @@ export function renderLanding(
 
   const body = `
 ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
-<main>
+${participant ? participantSidebar("", opts.csrf!) : ""}
+<main${participant ? ` class="participant-page-main"` : ""}>
   ${content.settings.announcement ? `<div class="announcement">${esc(content.settings.announcement)}</div>` : ""}
   <section class="hero">
     <div class="hero-glow" aria-hidden="true"></div>
@@ -457,7 +466,7 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
   <section class="section" id="mentor">
     <div class="section-inner">
       <article class="glass mentor-card">
-        <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.2"}" alt="Logo mentor" width="104" height="104">
+        <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.3"}" alt="Logo mentor" width="104" height="104">
         <div>
           <h2>${esc(sections.mentorTitle)}</h2>
           <p>${escEm(sections.mentorText)}</p>
@@ -506,11 +515,17 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
     </div>
   </section>
 </main>
-${footer(content)}
-<div class="sticky-cta">
+${footer(content, { participant })}
+${
+  // Sticky CTA HP disembunyikan untuk peserta login: tempatnya di
+  // bawah dipakai bar ikon sidebar, dan ia sudah terdaftar.
+  participant
+    ? ""
+    : `<div class="sticky-cta">
   <div class="sticky-cta-text"><strong>Gezy Academy</strong><span>${cheapest ? `Mulai ${esc(formatRupiah(cheapest.price))}` : "Pelatihan online/live"}</span></div>
   <a class="btn btn-primary" href="#level">${esc(content.hero.ctaText)}</a>
-</div>`;
+</div>`
+}`;
   return layout("Gezy Academy — Dari Ngobrol, Jadi Aplikasi", body, {
     preview: opts.preview,
     headerLogo: sections.headerLogo,
@@ -519,7 +534,14 @@ ${footer(content)}
 
 export type LegalKind = "syarat" | "privasi" | "refund";
 
-export function renderLegalPage(content: SiteContent, kind: LegalKind): string {
+export function renderLegalPage(
+  content: SiteContent,
+  kind: LegalKind,
+  opts: { user?: HeaderUser | null; csrf?: string } = {},
+): string {
+  // Tautan footer Syarat/Privasi/Refund dari halaman peserta: shell
+  // sidebar yang sama, header tetap menu peserta (bukan "Masuk").
+  const participant = Boolean(opts.user && opts.csrf);
   const info = resolveInfo(content);
   const doc =
     kind === "syarat"
@@ -534,8 +556,9 @@ export function renderLegalPage(content: SiteContent, kind: LegalKind): string {
     .map((para) => `<p>${esc(para)}</p>`)
     .join("");
   const body = `
-${header(content)}
-<main>
+${header(content, { loggedIn: participant, user: opts.user ?? null })}
+${participant ? participantSidebar("", opts.csrf!) : ""}
+<main${participant ? ` class="participant-page-main"` : ""}>
   <section class="section">
     <div class="section-inner narrow">
       <article class="glass info-card legal-card">
@@ -546,7 +569,7 @@ ${header(content)}
     </div>
   </section>
 </main>
-${footer(content)}`;
+${footer(content, { participant })}`;
   return layout(`${doc.title} — Gezy Academy`, body, {
     headerLogo: resolveSections(content).headerLogo,
   });

@@ -207,7 +207,7 @@ describe("profil peserta (0.9.3)", () => {
 });
 
 describe("shell peserta (0.9.3)", () => {
-  test("dashboard/profil/ajak-teman pakai sidebar + footer fixed; landing tidak", async () => {
+  test("dashboard/profil/ajak-teman pakai sidebar + footer fixed", async () => {
     const { app } = makeApp();
     const userCookie = await daftarPeserta(app);
     for (const [path, active] of [
@@ -222,15 +222,67 @@ describe("shell peserta (0.9.3)", () => {
       expect(html).toContain("Keluar");
       expect(html).toContain('class="user-footer"');
       expect(html).toContain("© 2026 GezyTech App · Dikembangkan oleh PakGun");
-      expect(html).toContain("Versi 0.10.2");
+      expect(html).toContain("Versi 0.10.3");
       expect(html).toContain(`is-active`);
       void active;
     }
-    const landing = await (await get(app, "/", userCookie)).text();
-    expect(landing).not.toContain("user-sidebar");
-    expect(landing).not.toContain("user-footer");
     const css = await (await get(app, "/styles.css")).text();
     expect(css).toContain(".user-sidebar");
     expect(css).toContain(".user-footer");
+  });
+
+  // Kata Pak Gun 1 Jan 2027: dari Ajak Teman (bersidebar) klik menu
+  // header Penawaran/Bonus/Cara Belajar/FAQ membuat sidebar hilang,
+  // karena menu itu mengarah ke bagian landing yang tidak merender
+  // sidebar. Semua tujuan menu header peserta kini bersidebar yang
+  // sama; pengunjung umum tetap tanpa sidebar.
+  test("semua tujuan menu header peserta tetap bersidebar; publik tidak (0.10.3)", async () => {
+    const { app } = makeApp();
+    const userCookie = await daftarPeserta(app);
+
+    // Tujuan menu header: Penawaran/Bonus/Cara Belajar/FAQ = jangkar
+    // landing, Dashboard Saya/Ajak Teman/Profil = halaman peserta.
+    const landing = await (await get(app, "/", userCookie)).text();
+    for (const anchor of ['href="/#level"', 'href="/#bonus"', 'href="/#cara-belajar"', 'href="/#faq"']) {
+      expect(landing).toContain(anchor);
+    }
+    for (const path of ["/", "/dashboard", "/ajak-teman", "/profil"]) {
+      const html = await (await get(app, path, userCookie)).text();
+      expect(html).toContain('class="user-sidebar"');
+      expect(html).toContain("Program Saya");
+      expect(html).toContain("data-bell-open");
+      // Tombol Keluar sidebar membawa csrf sesi yang berlaku.
+      expect(html).toMatch(/action="\/keluar"[\s\S]*?name="csrf" value="[^"]+"/);
+    }
+    // Landing peserta: isi + footer bergeser selebar sidebar, sticky
+    // CTA HP tidak menutupi bar ikon bawah sidebar.
+    expect(landing).toContain('class="participant-page-main"');
+    expect(landing).toContain("participant-site-footer");
+    expect(landing).not.toContain("sticky-cta");
+    expect(landing).toContain("Versi 0.10.3");
+
+    // Sapuan sepolanya: Tambah Program + halaman legal dari footer.
+    for (const path of ["/daftar", "/syarat", "/privasi", "/refund"]) {
+      const html = await (await get(app, path, userCookie)).text();
+      expect(html).toContain('class="user-sidebar"');
+      expect(html).toContain("participant-page-main");
+      expect(html).toContain("Dashboard Saya");
+      expect(html).not.toContain('href="/masuk">Masuk</a>');
+    }
+
+    // Pengunjung umum: landing/legal/daftar tetap tanpa sidebar,
+    // sticky CTA tetap ada, menu header tetap Masuk.
+    for (const path of ["/", "/syarat", "/daftar"]) {
+      const html = await (await get(app, path)).text();
+      expect(html).not.toContain("user-sidebar");
+      expect(html).not.toContain("participant-page-main");
+    }
+    const publik = await (await get(app, "/")).text();
+    expect(publik).toContain("sticky-cta");
+    expect(publik).toContain('href="/masuk">Masuk</a>');
+
+    const css = await (await get(app, "/styles.css")).text();
+    expect(css).toContain(".participant-page-main { margin-left: 212px; }");
+    expect(css).toContain(".participant-site-footer { margin-left: 212px; }");
   });
 });

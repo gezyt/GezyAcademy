@@ -886,6 +886,12 @@ html[data-theme="light"] .bell-badge { border-color: #fff; }
 .user-side-logout { margin: 0; }
 .user-main { margin-left: 212px; padding-bottom: 7.5rem; }
 .user-main .dashboard-inner { margin-left: auto; margin-right: auto; }
+/* Landing/legal/Tambah Program peserta login (0.10.3): isi + footer
+   situs bergeser selebar sidebar supaya tidak tertutup sidebar
+   fixed; tujuan jangkar menu header tidak tertutup header fixed. */
+.participant-page-main { margin-left: 212px; }
+.participant-site-footer { margin-left: 212px; }
+.section[id] { scroll-margin-top: 76px; }
 .user-footer {
   position: fixed; left: 212px; right: 0; bottom: 0; z-index: 44;
   text-align: center; padding: 0.55rem 1rem;
@@ -907,10 +913,11 @@ html[data-theme="light"] .user-footer { background: rgba(255,255,255,0.9); borde
   .user-sidebar .admin-side-icon { font-size: 1.15rem; }
   .user-side-badge { position: absolute; top: -2px; right: 2px; margin-left: 0; }
   .user-main { margin-left: 0; padding-bottom: 2rem; }
+  .participant-page-main, .participant-site-footer { margin-left: 0; }
   .user-footer { position: static; margin-left: 0; margin-bottom: 76px; }
   html[data-theme="light"] .user-sidebar { border-top-color: rgba(124,92,255,0.25); }
 }
-@media print { .user-sidebar, .user-footer { display: none; } .user-main { margin-left: 0; } }
+@media print { .user-sidebar, .user-footer { display: none; } .user-main, .participant-page-main, .participant-site-footer { margin-left: 0; } }
 
 /* Perbaikan dari screenshot verifikasi 0.9.0: override warna tautan
    mode terang tidak boleh menimpa nav/sidebar/tombol, dan header

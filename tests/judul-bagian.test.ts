@@ -247,7 +247,7 @@ describe("judul & pengantar bagian landing bisa diubah admin (0.9.4)", () => {
     );
     expect(unggah.status).toBe(302);
     landing = await (await get(app, "/")).text();
-    expect(landing).toContain("/logo-gezytech.png?v=0.10.2");
+    expect(landing).toContain("/logo-gezytech.png?v=0.10.3");
     const pratinjauLogo = await (await get(app, "/?pratinjau=1", admin.cookie)).text();
     const logoUrl = pratinjauLogo.match(/\/logo-mentor\/[a-f0-9]{32}\.png/)?.[0] ?? "";
     expect(logoUrl).not.toBe("");
@@ -288,7 +288,7 @@ describe("judul & pengantar bagian landing bisa diubah admin (0.9.4)", () => {
     );
     await postForm(app, "/admin/terbitkan", { csrf: admin.csrf }, admin.cookie);
     landing = await (await get(app, "/")).text();
-    expect(landing).toContain("/logo-gezytech.png?v=0.10.2");
+    expect(landing).toContain("/logo-gezytech.png?v=0.10.3");
     expect(landing).not.toContain("/logo-mentor/");
   });
 

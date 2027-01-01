@@ -83,7 +83,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.10.2";
+export const VERSION = "0.10.3";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -687,9 +687,24 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       }))
     .get("/logo-mentor/:name", ({ params }) => serveUploadedLogo("logo-mentor", params.name))
     .get("/logo-header/:name", ({ params }) => serveUploadedLogo("logo-header", params.name))
-    .get("/syarat", () => htmlResponse(renderLegalPage(getContent(db).published, "syarat")))
-    .get("/privasi", () => htmlResponse(renderLegalPage(getContent(db).published, "privasi")))
-    .get("/refund", () => htmlResponse(renderLegalPage(getContent(db).published, "refund")))
+    .get("/syarat", ({ request }) => {
+      const session = getUserSession(db, request);
+      return htmlResponse(
+        renderLegalPage(getContent(db).published, "syarat", { user: session?.user ?? null, csrf: session?.csrf }),
+      );
+    })
+    .get("/privasi", ({ request }) => {
+      const session = getUserSession(db, request);
+      return htmlResponse(
+        renderLegalPage(getContent(db).published, "privasi", { user: session?.user ?? null, csrf: session?.csrf }),
+      );
+    })
+    .get("/refund", ({ request }) => {
+      const session = getUserSession(db, request);
+      return htmlResponse(
+        renderLegalPage(getContent(db).published, "refund", { user: session?.user ?? null, csrf: session?.csrf }),
+      );
+    })
     .get("/theme-init.js", async () => {
       const file = Bun.file(`${publicDir}/theme-init.js`);
       return new Response(file, {
@@ -706,11 +721,13 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const { draft, published } = getContent(db);
       const wantsPreview = query.pratinjau === "1";
       const isAdmin = wantsPreview && getSession(db, request) !== null;
+      const session = getUserSession(db, request);
       return htmlResponse(
         renderLanding(isAdmin ? draft : published, {
           preview: isAdmin,
-          loggedIn: getUserSession(db, request) !== null,
-          user: getUserSession(db, request)?.user ?? null,
+          loggedIn: session !== null,
+          user: session?.user ?? null,
+          csrf: session?.csrf,
         }),
       );
     })
@@ -1793,7 +1810,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const msg = query.pesan === "restore-ok" ? "Restore selesai. Database kini berisi data dari berkas backup; salinan pra-restore tersimpan di samping database."
         : undefined;
       const err = typeof query.gagal === "string" ? query.gagal : undefined;
-      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title>${faviconLink(publishedHeaderLogo())}${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.10.2"></head>
+      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title>${faviconLink(publishedHeaderLogo())}${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.10.3"></head>
 <body class="admin-body">${animatedBackground()}<header class="site-header admin-header"><a class="brand" href="/">${brandMark(publishedHeaderLogo())}<span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Backup & Restore</span>${bellButton()}${themeToggleButton()}<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${session.csrf}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
 <main class="admin-main">${msg ? `<p class="form-success" role="status">${msg}</p>` : ""}${err ? `<p class="form-error" role="alert">${err}</p>` : ""}
 ${adminNav(session.csrf, "backup", adminLmsLink())}
@@ -1805,7 +1822,7 @@ ${adminNav(session.csrf, "backup", adminLmsLink())}
 <label class="form-field"><span>Berkas backup (.db)</span><input type="file" name="backup" accept=".db,.sqlite" required></label>
 <label class="check-field"><input type="checkbox" name="konfirmasi" value="1" required> Saya paham isi database saat ini akan diganti isi berkas backup ini.</label>
 <button class="btn btn-primary" type="submit">Restore Database</button></form></section>
-</main><script src="/app.js?v=0.10.2" defer></script></body></html>`);
+</main><script src="/app.js?v=0.10.3" defer></script></body></html>`);
     })
     .get("/admin/backup/unduh", ({ request }) => {
       if (!adminPassword) return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: false }), 503);

@@ -137,15 +137,19 @@ export function renderDaftarForm(
         ${loggedIn ? `<p><a href="/dashboard">← Kembali ke dashboard</a></p>` : `<p>Sudah punya akun? <a href="/masuk">Masuk di sini</a>.</p>`}
       </article>`;
 
+  // Peserta login menambah program: shell sidebar yang sama seperti
+  // dashboard (0.10.3), bukan halaman publik tanpa sidebar.
+  const participant = Boolean(loggedIn && opts.csrf);
   const body = `
 ${header(content, { loggedIn, user: opts.user ?? null })}
-<main class="daftar-main">
+${participant ? participantSidebar("dashboard", opts.csrf!) : ""}
+<main class="daftar-main${participant ? " participant-page-main" : ""}">
   <div class="daftar-inner">
     ${selectedProgramCard(selected)}
     ${form}
   </div>
 </main>
-${footer(content)}`;
+${footer(content, { participant })}`;
   return layout(loggedIn ? "Tambah Program — Gezy Academy" : "Daftar — Gezy Academy", body, {
     headerLogo: resolveSections(content).headerLogo,
   });
