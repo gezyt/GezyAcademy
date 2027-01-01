@@ -42,7 +42,7 @@ describe("konten mock diperbarui + keputusan Pak Gun (0.9.8)", () => {
     expect(landing).toContain("GezyLMS");
     expect(landing).toContain("GezyService");
     // Mentor tanpa foto: logo GezyTech.
-    expect(landing).toContain('src="/logo-gezytech.png?v=0.9.9"');
+    expect(landing).toContain('src="/logo-gezytech.png?v=0.10.0"');
     expect(landing).not.toContain('class="mentor-avatar"');
     // Syarat bonus Boleh/Tidak boleh + catatan katalog/lisensi dipertahankan.
     expect(landing).toContain("<h4>Boleh</h4>");
@@ -113,8 +113,13 @@ describe("konten mock diperbarui + keputusan Pak Gun (0.9.8)", () => {
       await app.handle(new Request("http://localhost/admin", { headers: { cookie } }))
     ).text();
     expect(adminHtml).toContain("Biaya Tambahan, Jadwal Batch, Testimoni");
-    expect(adminHtml).toContain('name="info_vps_cost"');
-    expect(adminHtml).toContain('name="info_refund"');
+    // Kolom info sepolanya juga terisi teks yang berlaku (0.10.0),
+    // bukan placeholder abu-abu, termasuk dokumen legal.
+    expect(adminHtml).toContain(`name="info_vps_cost" value="${DEFAULT_INFO.vpsCost}"`);
+    expect(adminHtml).toContain(`name="info_batch_period" value="${DEFAULT_INFO.batchPeriod}"`);
+    expect(adminHtml).toContain(`rows="3">${DEFAULT_INFO.testimonialText}</textarea>`);
+    expect(adminHtml).toContain("dibatalkan oleh penyelenggara");
+    expect(adminHtml).not.toContain(`placeholder="${DEFAULT_INFO.vpsCost}"`);
     const csrf = adminHtml.match(/name="csrf" value="([^"]+)"/)?.[1] ?? "";
     const post = (path: string, fields: Record<string, string>) =>
       app.handle(
@@ -130,8 +135,15 @@ describe("konten mock diperbarui + keputusan Pak Gun (0.9.8)", () => {
     await post("/admin/terbitkan", {});
     const landing = await (await get(app, "/")).text();
     expect(landing).toContain("Rp150.000 per tahun (promo)");
-    // applyAdminForm kosong tetap kosong (bawaan saat render).
+    // applyAdminForm kosong tetap kosong (bawaan saat render), dan
+    // menyimpan teks persis bawaan tidak membekukannya ke database.
     const next = applyAdminForm(seedContent(), { info_vps_cost: "" });
     expect(next.info.vpsCost).toBe("");
+    const utuh = applyAdminForm(seedContent(), {
+      info_vps_cost: DEFAULT_INFO.vpsCost,
+      info_terms: DEFAULT_INFO.termsText.replaceAll("\n", "\r\n"),
+    });
+    expect(utuh.info.vpsCost).toBe("");
+    expect(utuh.info.termsText).toBe("");
   });
 });

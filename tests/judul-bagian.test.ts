@@ -61,15 +61,32 @@ describe("judul & pengantar bagian landing bisa diubah admin (0.9.4)", () => {
     );
   });
 
-  test("form admin punya kolomnya, bawaan tampil sebagai placeholder", async () => {
+  test("form admin kolomnya terisi teks yang berlaku, tinggal edit (0.10.0)", async () => {
     const { app } = makeApp();
     const admin = await loginAdmin(app);
     const html = await (await get(app, "/admin", admin.cookie)).text();
     expect(html).toContain("Judul &amp; Pengantar Bagian Halaman Utama");
-    expect(html).toContain('name="section_offer_title"');
-    expect(html).toContain('name="section_offer_lead"');
-    expect(html).toContain(`placeholder="${DEFAULT_SECTIONS.offerTitle}"`);
-    expect(html).toContain(`placeholder="${DEFAULT_SECTIONS.offerLead}"`);
+    // Bawaan tampil sebagai nilai aktif kolom, bukan placeholder abu-abu.
+    expect(html).toContain(`name="section_offer_title" value="${DEFAULT_SECTIONS.offerTitle}"`);
+    expect(html).toContain(`name="section_offer_lead" maxlength="320" rows="2">${DEFAULT_SECTIONS.offerLead}</textarea>`);
+    expect(html).toContain(`name="section_problem_title" value="${DEFAULT_SECTIONS.problemTitle}"`);
+    expect(html).toContain(`name="section_cta_text" maxlength="320" rows="2">${DEFAULT_SECTIONS.ctaText}</textarea>`);
+    expect(html).not.toContain(`placeholder="${DEFAULT_SECTIONS.offerTitle}"`);
+    expect(html).not.toContain(`placeholder="${DEFAULT_SECTIONS.offerLead}"`);
+    expect(html).toContain("Kolom sudah terisi teks yang sedang berlaku, tinggal edit");
+  });
+
+  test("simpan tanpa mengubah teks bawaan tidak membekukannya; edit sebagian tersimpan", () => {
+    const utuh = applyAdminForm(seedContent(), {
+      section_offer_title: DEFAULT_SECTIONS.offerTitle,
+      section_offer_lead: DEFAULT_SECTIONS.offerLead,
+    });
+    expect(utuh.sections.offerTitle).toBe("");
+    expect(utuh.sections.offerLead).toBe("");
+    const edit = applyAdminForm(seedContent(), {
+      section_offer_title: `${DEFAULT_SECTIONS.offerTitle} (Batch 1)`,
+    });
+    expect(edit.sections.offerTitle).toBe(`${DEFAULT_SECTIONS.offerTitle} (Batch 1)`);
   });
 
   test("terisi lewat draft lalu terbit tampil di landing; dikosongkan kembali bawaan", async () => {
@@ -117,6 +134,9 @@ describe("judul & pengantar bagian landing bisa diubah admin (0.9.4)", () => {
     expect(landing).toContain(DEFAULT_SECTIONS.offerTitle);
     expect(landing).toContain(DEFAULT_SECTIONS.offerLead);
     expect(landing).not.toContain("Pilih Jalur Belajar Anda");
+    // Form admin kembali terisi bawaan yang berlaku, siap diedit lagi.
+    const html = await (await get(app, "/admin", admin.cookie)).text();
+    expect(html).toContain(`name="section_offer_title" value="${DEFAULT_SECTIONS.offerTitle}"`);
   });
 
   test("konten lama tanpa sections dilengkapi kosong, form sebagian tidak menghapus isian lain", () => {

@@ -1,7 +1,7 @@
 import { Elysia } from "elysia";
 import type { Database } from "bun:sqlite";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
-import { firstLmsLink, LIMITS, visibleBonus, type Program, type ProgramStatus, type SiteContent } from "./content";
+import { DEFAULT_INFO, DEFAULT_SECTIONS, firstLmsLink, LIMITS, visibleBonus, type Program, type ProgramStatus, type SiteContent } from "./content";
 import { getContent, publishDraft, saveDraft } from "./db";
 import { adminNav, renderAdmin, renderAdminLogin, renderAdminPenghubungLms, renderAdminPeserta } from "./admin-render";
 import { animatedBackground, bellButton, renderLanding, renderLegalPage, renderNotFound, themeInitScript, themeToggleButton } from "./render";
@@ -83,7 +83,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.9.9";
+export const VERSION = "0.10.0";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -202,6 +202,18 @@ function clean(value: string | undefined, fallback: string, max: number): string
   return value.trim().slice(0, max);
 }
 
+/**
+ * Kolom berteks bawaan (judul/pengantar bagian + info): form admin
+ * kini terisi teks yang berlaku, jadi kiriman yang persis bawaan
+ * (atau dikosongkan) disimpan kosong = tetap memakai bawaan dan
+ * tidak membekukan teks bawaan hari ini ke database.
+ */
+function cleanWithDefault(value: string | undefined, fallback: string, defaultText: string, max: number): string {
+  if (value === undefined) return fallback;
+  const cleaned = value.replace(/\r\n?/g, "\n").trim().slice(0, max);
+  return cleaned === "" || cleaned === defaultText ? "" : cleaned;
+}
+
 function parseMoney(value: string | undefined, fallback: number | null): number | null {
   if (value === undefined) return fallback;
   const trimmed = value.trim();
@@ -269,39 +281,39 @@ export function applyAdminForm(
   }
   next.hero.promoBanner = clean(str(body, "hero_promo"), next.hero.promoBanner, LIMITS.promoBanner);
 
-  // Judul + pengantar bagian landing (0.9.4): kosong = teks bawaan.
+  // Judul + pengantar bagian landing (0.9.4): kosong/persis bawaan = teks bawaan.
   next.sections = {
-    offerTitle: clean(str(body, "section_offer_title"), next.sections?.offerTitle ?? "", LIMITS.sectionTitle),
-    offerLead: clean(str(body, "section_offer_lead"), next.sections?.offerLead ?? "", LIMITS.sectionLead),
-    problemTitle: clean(str(body, "section_problem_title"), next.sections?.problemTitle ?? "", LIMITS.sectionTitle),
-    proofTitle: clean(str(body, "section_proof_title"), next.sections?.proofTitle ?? "", LIMITS.sectionTitle),
-    proofLead: clean(str(body, "section_proof_lead"), next.sections?.proofLead ?? "", LIMITS.sectionLead),
-    bonusTitle: clean(str(body, "section_bonus_title"), next.sections?.bonusTitle ?? "", LIMITS.sectionTitle),
-    bonusLead: clean(str(body, "section_bonus_lead"), next.sections?.bonusLead ?? "", LIMITS.sectionLead),
-    howTitle: clean(str(body, "section_how_title"), next.sections?.howTitle ?? "", LIMITS.sectionTitle),
-    faqTitle: clean(str(body, "section_faq_title"), next.sections?.faqTitle ?? "", LIMITS.sectionTitle),
-    ctaTitle: clean(str(body, "section_cta_title"), next.sections?.ctaTitle ?? "", LIMITS.sectionTitle),
-    ctaText: clean(str(body, "section_cta_text"), next.sections?.ctaText ?? "", LIMITS.sectionLead),
-    costTitle: clean(str(body, "section_cost_title"), next.sections?.costTitle ?? "", LIMITS.sectionTitle),
-    costLead: clean(str(body, "section_cost_lead"), next.sections?.costLead ?? "", LIMITS.sectionLead),
-    scheduleTitle: clean(str(body, "section_schedule_title"), next.sections?.scheduleTitle ?? "", LIMITS.sectionTitle),
-    scheduleLead: clean(str(body, "section_schedule_lead"), next.sections?.scheduleLead ?? "", LIMITS.sectionLead),
-    testimonialTitle: clean(str(body, "section_testimonial_title"), next.sections?.testimonialTitle ?? "", LIMITS.sectionTitle),
+    offerTitle: cleanWithDefault(str(body, "section_offer_title"), next.sections?.offerTitle ?? "", DEFAULT_SECTIONS.offerTitle, LIMITS.sectionTitle),
+    offerLead: cleanWithDefault(str(body, "section_offer_lead"), next.sections?.offerLead ?? "", DEFAULT_SECTIONS.offerLead, LIMITS.sectionLead),
+    problemTitle: cleanWithDefault(str(body, "section_problem_title"), next.sections?.problemTitle ?? "", DEFAULT_SECTIONS.problemTitle, LIMITS.sectionTitle),
+    proofTitle: cleanWithDefault(str(body, "section_proof_title"), next.sections?.proofTitle ?? "", DEFAULT_SECTIONS.proofTitle, LIMITS.sectionTitle),
+    proofLead: cleanWithDefault(str(body, "section_proof_lead"), next.sections?.proofLead ?? "", DEFAULT_SECTIONS.proofLead, LIMITS.sectionLead),
+    bonusTitle: cleanWithDefault(str(body, "section_bonus_title"), next.sections?.bonusTitle ?? "", DEFAULT_SECTIONS.bonusTitle, LIMITS.sectionTitle),
+    bonusLead: cleanWithDefault(str(body, "section_bonus_lead"), next.sections?.bonusLead ?? "", DEFAULT_SECTIONS.bonusLead, LIMITS.sectionLead),
+    howTitle: cleanWithDefault(str(body, "section_how_title"), next.sections?.howTitle ?? "", DEFAULT_SECTIONS.howTitle, LIMITS.sectionTitle),
+    faqTitle: cleanWithDefault(str(body, "section_faq_title"), next.sections?.faqTitle ?? "", DEFAULT_SECTIONS.faqTitle, LIMITS.sectionTitle),
+    ctaTitle: cleanWithDefault(str(body, "section_cta_title"), next.sections?.ctaTitle ?? "", DEFAULT_SECTIONS.ctaTitle, LIMITS.sectionTitle),
+    ctaText: cleanWithDefault(str(body, "section_cta_text"), next.sections?.ctaText ?? "", DEFAULT_SECTIONS.ctaText, LIMITS.sectionLead),
+    costTitle: cleanWithDefault(str(body, "section_cost_title"), next.sections?.costTitle ?? "", DEFAULT_SECTIONS.costTitle, LIMITS.sectionTitle),
+    costLead: cleanWithDefault(str(body, "section_cost_lead"), next.sections?.costLead ?? "", DEFAULT_SECTIONS.costLead, LIMITS.sectionLead),
+    scheduleTitle: cleanWithDefault(str(body, "section_schedule_title"), next.sections?.scheduleTitle ?? "", DEFAULT_SECTIONS.scheduleTitle, LIMITS.sectionTitle),
+    scheduleLead: cleanWithDefault(str(body, "section_schedule_lead"), next.sections?.scheduleLead ?? "", DEFAULT_SECTIONS.scheduleLead, LIMITS.sectionLead),
+    testimonialTitle: cleanWithDefault(str(body, "section_testimonial_title"), next.sections?.testimonialTitle ?? "", DEFAULT_SECTIONS.testimonialTitle, LIMITS.sectionTitle),
   };
-  // Biaya/jadwal/testimoni/legal (0.9.8): kosong = bawaan keputusan.
+  // Biaya/jadwal/testimoni/legal (0.9.8): kosong/persis bawaan = bawaan keputusan.
   next.info = {
-    vpsCost: clean(str(body, "info_vps_cost"), next.info?.vpsCost ?? "", LIMITS.infoLine),
-    domainCost: clean(str(body, "info_domain_cost"), next.info?.domainCost ?? "", LIMITS.infoLine),
-    aiCost: clean(str(body, "info_ai_cost"), next.info?.aiCost ?? "", LIMITS.infoLine),
-    batchPeriod: clean(str(body, "info_batch_period"), next.info?.batchPeriod ?? "", LIMITS.infoLine),
-    liveSessions: clean(str(body, "info_live_sessions"), next.info?.liveSessions ?? "", LIMITS.infoLine),
-    sessionDuration: clean(str(body, "info_session_duration"), next.info?.sessionDuration ?? "", LIMITS.infoLine),
-    recording: clean(str(body, "info_recording"), next.info?.recording ?? "", LIMITS.infoLine),
-    certificate: clean(str(body, "info_certificate"), next.info?.certificate ?? "", LIMITS.infoLine),
-    testimonialText: clean(str(body, "info_testimonial"), next.info?.testimonialText ?? "", LIMITS.testimonialText),
-    termsText: clean(str(body, "info_terms"), next.info?.termsText ?? "", LIMITS.legalText),
-    privacyText: clean(str(body, "info_privacy"), next.info?.privacyText ?? "", LIMITS.legalText),
-    refundText: clean(str(body, "info_refund"), next.info?.refundText ?? "", LIMITS.legalText),
+    vpsCost: cleanWithDefault(str(body, "info_vps_cost"), next.info?.vpsCost ?? "", DEFAULT_INFO.vpsCost, LIMITS.infoLine),
+    domainCost: cleanWithDefault(str(body, "info_domain_cost"), next.info?.domainCost ?? "", DEFAULT_INFO.domainCost, LIMITS.infoLine),
+    aiCost: cleanWithDefault(str(body, "info_ai_cost"), next.info?.aiCost ?? "", DEFAULT_INFO.aiCost, LIMITS.infoLine),
+    batchPeriod: cleanWithDefault(str(body, "info_batch_period"), next.info?.batchPeriod ?? "", DEFAULT_INFO.batchPeriod, LIMITS.infoLine),
+    liveSessions: cleanWithDefault(str(body, "info_live_sessions"), next.info?.liveSessions ?? "", DEFAULT_INFO.liveSessions, LIMITS.infoLine),
+    sessionDuration: cleanWithDefault(str(body, "info_session_duration"), next.info?.sessionDuration ?? "", DEFAULT_INFO.sessionDuration, LIMITS.infoLine),
+    recording: cleanWithDefault(str(body, "info_recording"), next.info?.recording ?? "", DEFAULT_INFO.recording, LIMITS.infoLine),
+    certificate: cleanWithDefault(str(body, "info_certificate"), next.info?.certificate ?? "", DEFAULT_INFO.certificate, LIMITS.infoLine),
+    testimonialText: cleanWithDefault(str(body, "info_testimonial"), next.info?.testimonialText ?? "", DEFAULT_INFO.testimonialText, LIMITS.testimonialText),
+    termsText: cleanWithDefault(str(body, "info_terms"), next.info?.termsText ?? "", DEFAULT_INFO.termsText, LIMITS.legalText),
+    privacyText: cleanWithDefault(str(body, "info_privacy"), next.info?.privacyText ?? "", DEFAULT_INFO.privacyText, LIMITS.legalText),
+    refundText: cleanWithDefault(str(body, "info_refund"), next.info?.refundText ?? "", DEFAULT_INFO.refundText, LIMITS.legalText),
   };
   if (str(body, "hero_title") !== undefined) {
     next.hero.registrationOpen = str(body, "hero_open") === "1";
@@ -1696,7 +1708,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const msg = query.pesan === "restore-ok" ? "Restore selesai. Database kini berisi data dari berkas backup; salinan pra-restore tersimpan di samping database."
         : undefined;
       const err = typeof query.gagal === "string" ? query.gagal : undefined;
-      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.9.9"></head>
+      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.10.0"></head>
 <body class="admin-body">${animatedBackground()}<header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Backup & Restore</span>${bellButton()}${themeToggleButton()}<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${session.csrf}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
 <main class="admin-main">${msg ? `<p class="form-success" role="status">${msg}</p>` : ""}${err ? `<p class="form-error" role="alert">${err}</p>` : ""}
 ${adminNav(session.csrf, "backup", adminLmsLink())}
@@ -1708,7 +1720,7 @@ ${adminNav(session.csrf, "backup", adminLmsLink())}
 <label class="form-field"><span>Berkas backup (.db)</span><input type="file" name="backup" accept=".db,.sqlite" required></label>
 <label class="check-field"><input type="checkbox" name="konfirmasi" value="1" required> Saya paham isi database saat ini akan diganti isi berkas backup ini.</label>
 <button class="btn btn-primary" type="submit">Restore Database</button></form></section>
-</main><script src="/app.js?v=0.9.9" defer></script></body></html>`);
+</main><script src="/app.js?v=0.10.0" defer></script></body></html>`);
     })
     .get("/admin/backup/unduh", ({ request }) => {
       if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
