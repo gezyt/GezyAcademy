@@ -83,7 +83,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.10.0";
+export const VERSION = "0.10.1";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -292,6 +292,15 @@ export function applyAdminForm(
     bonusLead: cleanWithDefault(str(body, "section_bonus_lead"), next.sections?.bonusLead ?? "", DEFAULT_SECTIONS.bonusLead, LIMITS.sectionLead),
     howTitle: cleanWithDefault(str(body, "section_how_title"), next.sections?.howTitle ?? "", DEFAULT_SECTIONS.howTitle, LIMITS.sectionTitle),
     faqTitle: cleanWithDefault(str(body, "section_faq_title"), next.sections?.faqTitle ?? "", DEFAULT_SECTIONS.faqTitle, LIMITS.sectionTitle),
+    mentorTitle: cleanWithDefault(str(body, "section_mentor_title"), next.sections?.mentorTitle ?? "", DEFAULT_SECTIONS.mentorTitle, LIMITS.sectionTitle),
+    mentorText: cleanWithDefault(str(body, "section_mentor_text"), next.sections?.mentorText ?? "", DEFAULT_SECTIONS.mentorText, LIMITS.mentorText),
+    mentorPoint1: cleanWithDefault(str(body, "section_mentor_point1"), next.sections?.mentorPoint1 ?? "", DEFAULT_SECTIONS.mentorPoint1, LIMITS.mentorPoint),
+    mentorPoint2: cleanWithDefault(str(body, "section_mentor_point2"), next.sections?.mentorPoint2 ?? "", DEFAULT_SECTIONS.mentorPoint2, LIMITS.mentorPoint),
+    // Logo mentor: nama berkas unggahan diatur rute /admin/simpan;
+    // form teks biasa mempertahankannya, centang reset mengosongkan
+    // (= kembali logo GezyTech bawaan).
+    mentorLogo:
+      str(body, "section_mentor_logo_reset") === "1" ? "" : (next.sections?.mentorLogo ?? ""),
     ctaTitle: cleanWithDefault(str(body, "section_cta_title"), next.sections?.ctaTitle ?? "", DEFAULT_SECTIONS.ctaTitle, LIMITS.sectionTitle),
     ctaText: cleanWithDefault(str(body, "section_cta_text"), next.sections?.ctaText ?? "", DEFAULT_SECTIONS.ctaText, LIMITS.sectionLead),
     costTitle: cleanWithDefault(str(body, "section_cost_title"), next.sections?.costTitle ?? "", DEFAULT_SECTIONS.costTitle, LIMITS.sectionTitle),
@@ -635,6 +644,21 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
     .get("/logo-gezytech.png", async () => new Response(Bun.file(`${publicDir}/logo-gezytech.png`), {
         headers: { "content-type": "image/png", "cache-control": "public, max-age=86400", ...SECURITY_HEADERS },
       }))
+    .get("/logo-mentor/:name", async ({ params }) => {
+      const name = basename(params.name);
+      if (!/^[a-f0-9]{32}\.(png|jpg|webp)$/.test(name)) return htmlResponse(renderNotFound(), 404);
+      const file = Bun.file(join(uploadDir, "logo-mentor", name));
+      if (!(await file.exists())) return htmlResponse(renderNotFound(), 404);
+      const ext = name.split(".").pop();
+      return new Response(file, {
+        headers: {
+          "content-type": ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg",
+          "content-security-policy": "sandbox",
+          "x-content-type-options": "nosniff",
+          "cache-control": "public, max-age=86400",
+        },
+      });
+    })
     .get("/syarat", () => htmlResponse(renderLegalPage(getContent(db).published, "syarat")))
     .get("/privasi", () => htmlResponse(renderLegalPage(getContent(db).published, "privasi")))
     .get("/refund", () => htmlResponse(renderLegalPage(getContent(db).published, "refund")))
@@ -1237,7 +1261,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
             : undefined;
       return htmlResponse(renderAdmin(draft, { csrf: session.csrf, draftDirty, message, lmsLink: adminLmsLink() }));
     })
-    .post("/admin/simpan", ({ request, body }) => {
+    .post("/admin/simpan", async ({ request, body }) => {
       const session = getSession(db, request);
       if (!session) return redirect("/admin/login");
       const form = (body ?? {}) as FormBody;
@@ -1251,7 +1275,34 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
             (row) => row.program_slug,
           ),
         );
-        saveDraft(db, applyAdminForm(draft, form, protectedSlugs));
+        const next = applyAdminForm(draft, form, protectedSlugs);
+        // Logo mentor (0.10.1): unggahan opsional di form yang sama,
+        // divalidasi magic bytes seperti foto profil; nama acak masuk
+        // draft, jadi ikut alur Pratinjau -> Terbitkan.
+        const logoFile = (body as Record<string, unknown> | null)?.section_mentor_logo;
+        if (logoFile instanceof File && logoFile.size > 0) {
+          const bytes = new Uint8Array(await logoFile.arrayBuffer());
+          if (bytes.length > 2 * 1024 * 1024) {
+            throw new Error("Logo mentor maksimal 2 MB. Perkecil ukuran berkas lalu unggah lagi.");
+          }
+          const ext =
+            bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
+              ? "jpg"
+              : bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+                ? "png"
+                : bytes.length > 12 &&
+                    String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" &&
+                    String.fromCharCode(...bytes.slice(8, 12)) === "WEBP"
+                  ? "webp"
+                  : null;
+          if (!ext) throw new Error("Format logo mentor harus JPG, PNG, atau WebP yang asli.");
+          const logoDir = join(uploadDir, "logo-mentor");
+          mkdirSync(logoDir, { recursive: true });
+          const storedName = `${randomBytes(16).toString("hex")}.${ext}`;
+          await Bun.write(join(logoDir, storedName), bytes);
+          next.sections.mentorLogo = storedName;
+        }
+        saveDraft(db, next);
       } catch (err) {
         return htmlResponse(
           renderAdmin(draft, {
@@ -1708,7 +1759,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       const msg = query.pesan === "restore-ok" ? "Restore selesai. Database kini berisi data dari berkas backup; salinan pra-restore tersimpan di samping database."
         : undefined;
       const err = typeof query.gagal === "string" ? query.gagal : undefined;
-      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.10.0"></head>
+      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.10.1"></head>
 <body class="admin-body">${animatedBackground()}<header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Backup & Restore</span>${bellButton()}${themeToggleButton()}<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${session.csrf}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
 <main class="admin-main">${msg ? `<p class="form-success" role="status">${msg}</p>` : ""}${err ? `<p class="form-error" role="alert">${err}</p>` : ""}
 ${adminNav(session.csrf, "backup", adminLmsLink())}
@@ -1720,7 +1771,7 @@ ${adminNav(session.csrf, "backup", adminLmsLink())}
 <label class="form-field"><span>Berkas backup (.db)</span><input type="file" name="backup" accept=".db,.sqlite" required></label>
 <label class="check-field"><input type="checkbox" name="konfirmasi" value="1" required> Saya paham isi database saat ini akan diganti isi berkas backup ini.</label>
 <button class="btn btn-primary" type="submit">Restore Database</button></form></section>
-</main><script src="/app.js?v=0.10.0" defer></script></body></html>`);
+</main><script src="/app.js?v=0.10.1" defer></script></body></html>`);
     })
     .get("/admin/backup/unduh", ({ request }) => {
       if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);

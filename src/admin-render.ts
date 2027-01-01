@@ -12,12 +12,12 @@ export function adminLayout(title: string, body: string): string {
 <title>${esc(title)} — Admin Gezy Academy</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.10.0">
+<link rel="stylesheet" href="/styles.css?v=0.10.1">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.10.0" defer></script>
+<script src="/app.js?v=0.10.1" defer></script>
 </body>
 </html>`;
 }
@@ -262,7 +262,7 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
       <a class="btn btn-ghost" href="/" target="_blank" rel="noopener">Lihat Halaman Terbit</a>
     </div>
 
-    <form method="post" action="/admin/simpan" class="admin-form">
+    <form method="post" action="/admin/simpan" enctype="multipart/form-data" class="admin-form">
       <input type="hidden" name="csrf" value="${esc(opts.csrf)}">
 
       <section class="admin-section">
@@ -306,6 +306,18 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
         </div>
         ${field("Kalimat pengantar bagian biaya tambahan", textArea("section_cost_lead", sections.costLead, LIMITS.sectionLead, 2))}
         ${field("Kalimat pengantar bagian jadwal batch", textArea("section_schedule_lead", sections.scheduleLead, LIMITS.sectionLead, 2))}
+        ${field("Judul bagian mentor", textInput("section_mentor_title", sections.mentorTitle, LIMITS.sectionTitle))}
+        ${field("Paragraf bagian mentor", textArea("section_mentor_text", sections.mentorText, LIMITS.mentorText, 4), "Apit teks dengan tanda bintang, misalnya *judul buku*, untuk tampil miring.")}
+        <div class="form-grid">
+          ${field("Butir centang mentor 1", textInput("section_mentor_point1", sections.mentorPoint1, LIMITS.mentorPoint))}
+          ${field("Butir centang mentor 2", textInput("section_mentor_point2", sections.mentorPoint2, LIMITS.mentorPoint))}
+        </div>
+        <div class="form-field"><span>Logo bagian mentor</span>
+          <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.1"}" alt="Logo mentor saat ini" width="104" height="104">
+          <input type="file" name="section_mentor_logo" accept="image/png,image/jpeg,image/webp">
+          <small>${sections.mentorLogo ? "Logo unggahan Anda yang sedang dipakai draft. " : "Masih logo GezyTech bawaan. "}Pilih berkas JPG/PNG/WebP maks 2 MB untuk menggantinya; kosongkan bila tidak diganti. Logo baru tampil di Pratinjau Draft dan berlaku publik sesudah Terbitkan.</small>
+          ${sections.mentorLogo ? `<label class="check-field"><input type="checkbox" name="section_mentor_logo_reset" value="1"> Kembali ke logo GezyTech bawaan</label>` : ""}
+        </div>
       </section>
 
       <section class="admin-section">

@@ -18,6 +18,11 @@ export function esc(value: unknown): string {
     .replaceAll("'", "&#39;");
 }
 
+/** Teks admin dengan penekanan miring *...* (bagian mentor): escape dulu, baru ubah penanda. */
+export function escEm(value: unknown): string {
+  return esc(value).replace(/\*([^*]+)\*/g, "<em>$1</em>");
+}
+
 // Kolom kata sandi dengan tombol mata lihat/sembunyikan (SVG inline).
 export function passwordInput(attrs: string): string {
   const eye = `<svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
@@ -55,7 +60,7 @@ ${wave("bg-wave-3", 245, 50)}
 // supaya tidak berkedip.
 export function themeInitScript(): string {
   // Berkas terpisah, bukan inline: CSP script-src 'self' memblokir inline.
-  return `<script src="/theme-init.js?v=0.10.0"></script>`;
+  return `<script src="/theme-init.js?v=0.10.1"></script>`;
 }
 
 export function themeToggleButton(): string {
@@ -72,13 +77,13 @@ export function layout(title: string, body: string, opts: { preview?: boolean } 
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.10.0">
+<link rel="stylesheet" href="/styles.css?v=0.10.1">
 </head>
 <body>
 ${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js?v=0.10.0" defer></script>
+<script src="/app.js?v=0.10.1" defer></script>
 </body>
 </html>`;
 }
@@ -159,7 +164,7 @@ export function participantSidebar(active: string, csrf: string): string {
 }
 
 export function participantFooter(): string {
-  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.0</p></footer>`;
+  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.1</p></footer>`;
 }
 
 export function footer(content: SiteContent): string {
@@ -182,7 +187,7 @@ export function footer(content: SiteContent): string {
       <a href="/admin">Panel Admin</a>
     </nav>
   </div>
-  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.0</p></div>
+  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.1</p></div>
 </footer>`;
 }
 
@@ -429,13 +434,13 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
   <section class="section" id="mentor">
     <div class="section-inner">
       <article class="glass mentor-card">
-        <img class="mentor-logo" src="/logo-gezytech.png?v=0.10.0" alt="Logo GezyTech" width="104" height="104">
+        <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.1"}" alt="Logo mentor" width="104" height="104">
         <div>
-          <h2>Belajar langsung dari PakGun</h2>
-          <p>PakGun adalah penulis buku <em>Ngobrol, Jadi Aplikasi</em> dan pembangun ekosistem Gezy: GezyID, GezyTeach, GezyCBT, GezyLMS, dan GezyService. Pelatihan ini membagikan cara kerja yang sama dengan yang dipakai membangun aplikasi-aplikasi tersebut, dengan bahasa sehari-hari yang mudah diikuti, termasuk untuk yang belum pernah coding.</p>
+          <h2>${esc(sections.mentorTitle)}</h2>
+          <p>${escEm(sections.mentorText)}</p>
           <ul class="check-list mentor-credentials">
-            <li>Penulis buku <em>Ngobrol, Jadi Aplikasi</em></li>
-            <li>Pembangun ekosistem aplikasi Gezy yang dipakai sungguhan di sekolah</li>
+            <li>${escEm(sections.mentorPoint1)}</li>
+            <li>${escEm(sections.mentorPoint2)}</li>
           </ul>
         </div>
       </article>
