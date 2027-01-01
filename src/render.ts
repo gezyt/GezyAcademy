@@ -60,7 +60,7 @@ ${wave("bg-wave-3", 245, 50)}
 // supaya tidak berkedip.
 export function themeInitScript(): string {
   // Berkas terpisah, bukan inline: CSP script-src 'self' memblokir inline.
-  return `<script src="/theme-init.js?v=0.10.4"></script>`;
+  return `<script src="/theme-init.js?v=0.10.5"></script>`;
 }
 
 export function themeToggleButton(): string {
@@ -100,13 +100,13 @@ export function layout(
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
 ${faviconLink(opts.headerLogo)}
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.10.4">
+<link rel="stylesheet" href="/styles.css?v=0.10.5">
 </head>
 <body>
 ${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js?v=0.10.4" defer></script>
+<script src="/app.js?v=0.10.5" defer></script>
 </body>
 </html>`;
 }
@@ -197,7 +197,7 @@ export function participantSidebar(active: string, csrf: string): string {
 }
 
 export function participantFooter(): string {
-  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.4</p></footer>`;
+  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.5</p></footer>`;
 }
 
 export function footer(content: SiteContent, opts: { participant?: boolean } = {}): string {
@@ -220,7 +220,7 @@ export function footer(content: SiteContent, opts: { participant?: boolean } = {
       <a href="/admin">Panel Admin</a>
     </nav>
   </div>
-  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.4</p></div>
+  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.5</p></div>
 </footer>`;
 }
 
@@ -293,6 +293,12 @@ export function renderLanding(
   const wa = waLink(content.settings.adminWhatsapp, "Halo admin Gezy Academy, saya ingin bertanya tentang pelatihan.");
   const sections = resolveSections(content);
   const info = resolveInfo(content);
+  // Tombol hero + penutup: peserta login tidak diajak daftar lagi,
+  // labelnya "Lihat Penawaran" (tetap menuju bagian penawaran, jalan
+  // Tambah Program); pengunjung umum tetap teks CTA admin (bawaan
+  // "Daftar Sekarang"). Kata Pak Gun 1 Jan 2027, 0.10.5, menyusul
+  // CTA header yang disembunyikan peserta di 0.10.4.
+  const ctaLabel = opts.loggedIn || opts.user ? "Lihat Penawaran" : content.hero.ctaText;
 
   const body = `
 ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
@@ -308,7 +314,7 @@ ${participant ? participantSidebar("", opts.csrf!) : ""}
         <p class="hero-subtitle">${esc(content.hero.subtitle)}</p>
         ${content.hero.promoBanner ? `<p class="promo-banner">${esc(content.hero.promoBanner)}</p>` : ""}
         <div class="hero-actions">
-          <a class="btn btn-primary btn-large" href="#level">${esc(content.hero.ctaText)}</a>
+          <a class="btn btn-primary btn-large" href="#level">${esc(ctaLabel)}</a>
           ${content.hero.secondaryCtaText ? `<a class="btn btn-ghost btn-large" href="#bonus">${esc(content.hero.secondaryCtaText)}</a>` : ""}
         </div>
         <ul class="hero-chips">
@@ -472,7 +478,7 @@ ${participant ? participantSidebar("", opts.csrf!) : ""}
   <section class="section" id="mentor">
     <div class="section-inner">
       <article class="glass mentor-card">
-        <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.4"}" alt="Logo mentor" width="104" height="104">
+        <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.5"}" alt="Logo mentor" width="104" height="104">
         <div>
           <h2>${esc(sections.mentorTitle)}</h2>
           <p>${escEm(sections.mentorText)}</p>
@@ -514,7 +520,7 @@ ${participant ? participantSidebar("", opts.csrf!) : ""}
         <h2>${esc(sections.ctaTitle)}</h2>
         <p>${esc(sections.ctaText)}</p>
         <div class="hero-actions center">
-          <a class="btn btn-primary btn-large" href="#level">${esc(content.hero.ctaText)}</a>
+          <a class="btn btn-primary btn-large" href="#level">${esc(ctaLabel)}</a>
           ${wa ? `<a class="btn btn-wa btn-large" href="${esc(wa)}" rel="noopener">Tanya via WhatsApp</a>` : ""}
         </div>
       </article>

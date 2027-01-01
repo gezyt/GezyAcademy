@@ -222,7 +222,7 @@ describe("shell peserta (0.9.3)", () => {
       expect(html).toContain("Keluar");
       expect(html).toContain('class="user-footer"');
       expect(html).toContain("© 2026 GezyTech App · Dikembangkan oleh PakGun");
-      expect(html).toContain("Versi 0.10.4");
+      expect(html).toContain("Versi 0.10.5");
       expect(html).toContain(`is-active`);
       void active;
     }
@@ -259,7 +259,7 @@ describe("shell peserta (0.9.3)", () => {
     expect(landing).toContain('class="participant-page-main"');
     expect(landing).toContain("participant-site-footer");
     expect(landing).not.toContain("sticky-cta");
-    expect(landing).toContain("Versi 0.10.4");
+    expect(landing).toContain("Versi 0.10.5");
 
     // Sapuan sepolanya: Tambah Program + halaman legal dari footer.
     for (const path of ["/daftar", "/syarat", "/privasi", "/refund"]) {
@@ -309,5 +309,22 @@ describe("shell peserta (0.9.3)", () => {
       expect(html).toContain("header-cta");
       expect(html).toContain("Daftar Sekarang");
     }
+  });
+
+  // Kata Pak Gun 1 Jan 2027 sekalian: tombol hero + penutup landing
+  // untuk peserta login jadi "Lihat Penawaran" (tetap ke #level),
+  // pengunjung umum tetap "Daftar Sekarang".
+  test("tombol hero + penutup peserta login jadi Lihat Penawaran; publik tetap Daftar Sekarang (0.10.5)", async () => {
+    const { app } = makeApp();
+    const userCookie = await daftarPeserta(app);
+
+    const peserta = await (await get(app, "/", userCookie)).text();
+    expect(peserta).not.toContain("Daftar Sekarang");
+    // Tepat dua tombol besar (hero + penutup), keduanya ke #level.
+    expect(peserta.match(/btn-primary btn-large" href="#level">Lihat Penawaran<\/a>/g)).toHaveLength(2);
+
+    const publik = await (await get(app, "/")).text();
+    expect(publik).not.toContain("Lihat Penawaran");
+    expect(publik.match(/btn-primary btn-large" href="#level">Daftar Sekarang<\/a>/g)).toHaveLength(2);
   });
 });
