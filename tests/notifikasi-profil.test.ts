@@ -222,7 +222,7 @@ describe("shell peserta (0.9.3)", () => {
       expect(html).toContain("Keluar");
       expect(html).toContain('class="user-footer"');
       expect(html).toContain("© 2026 GezyTech App · Dikembangkan oleh PakGun");
-      expect(html).toContain("Versi 0.10.3");
+      expect(html).toContain("Versi 0.10.4");
       expect(html).toContain(`is-active`);
       void active;
     }
@@ -259,7 +259,7 @@ describe("shell peserta (0.9.3)", () => {
     expect(landing).toContain('class="participant-page-main"');
     expect(landing).toContain("participant-site-footer");
     expect(landing).not.toContain("sticky-cta");
-    expect(landing).toContain("Versi 0.10.3");
+    expect(landing).toContain("Versi 0.10.4");
 
     // Sapuan sepolanya: Tambah Program + halaman legal dari footer.
     for (const path of ["/daftar", "/syarat", "/privasi", "/refund"]) {
@@ -284,5 +284,30 @@ describe("shell peserta (0.9.3)", () => {
     const css = await (await get(app, "/styles.css")).text();
     expect(css).toContain(".participant-page-main { margin-left: 212px; }");
     expect(css).toContain(".participant-site-footer { margin-left: 212px; }");
+  });
+
+  // Kata Pak Gun 1 Jan 2027: peserta sudah login dan membayar, tombol
+  // Daftar Sekarang sudut kanan atas masih tampil, tidak wajar. CTA
+  // header hanya untuk pengunjung umum; semua halaman berheader
+  // peserta (bersidebar) tidak menampilkannya lagi.
+  test("tombol Daftar Sekarang header hilang untuk peserta login; publik tetap (0.10.4)", async () => {
+    const { app } = makeApp();
+    const userCookie = await daftarPeserta(app);
+
+    for (const path of ["/", "/dashboard", "/ajak-teman", "/profil", "/daftar", "/syarat", "/privasi", "/refund"]) {
+      const html = await (await get(app, path, userCookie)).text();
+      expect(html).toContain('class="user-sidebar"');
+      expect(html).not.toContain("header-cta");
+    }
+    // Dashboard peserta tidak lagi diajak daftar sama sekali.
+    const dashboard = await (await get(app, "/dashboard", userCookie)).text();
+    expect(dashboard).not.toContain("Daftar Sekarang");
+
+    // Pengunjung umum: CTA header tetap tampil di semua halaman publik.
+    for (const path of ["/", "/daftar", "/masuk", "/syarat", "/privasi", "/refund"]) {
+      const html = await (await get(app, path)).text();
+      expect(html).toContain("header-cta");
+      expect(html).toContain("Daftar Sekarang");
+    }
   });
 });

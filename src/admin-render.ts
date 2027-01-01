@@ -12,12 +12,12 @@ export function adminLayout(title: string, body: string, headerLogo = ""): strin
 <title>${esc(title)} — Admin Gezy Academy</title>
 ${faviconLink(headerLogo)}
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.10.3">
+<link rel="stylesheet" href="/styles.css?v=0.10.4">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.10.3" defer></script>
+<script src="/app.js?v=0.10.4" defer></script>
 </body>
 </html>`;
 }
@@ -319,7 +319,7 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
           ${field("Butir centang mentor 2", textInput("section_mentor_point2", sections.mentorPoint2, LIMITS.mentorPoint))}
         </div>
         <div class="form-field"><span>Logo bagian mentor</span>
-          <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.3"}" alt="Logo mentor saat ini" width="104" height="104">
+          <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.4"}" alt="Logo mentor saat ini" width="104" height="104">
           <input type="file" name="section_mentor_logo" accept="image/png,image/jpeg,image/webp">
           <small>${sections.mentorLogo ? "Logo unggahan Anda yang sedang dipakai draft. " : "Masih logo GezyTech bawaan. "}Pilih berkas JPG/PNG/WebP maks 2 MB untuk menggantinya; kosongkan bila tidak diganti. Logo baru tampil di Pratinjau Draft dan berlaku publik sesudah Terbitkan.</small>
           ${sections.mentorLogo ? `<label class="check-field"><input type="checkbox" name="section_mentor_logo_reset" value="1"> Kembali ke logo GezyTech bawaan</label>` : ""}

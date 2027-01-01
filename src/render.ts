@@ -60,7 +60,7 @@ ${wave("bg-wave-3", 245, 50)}
 // supaya tidak berkedip.
 export function themeInitScript(): string {
   // Berkas terpisah, bukan inline: CSP script-src 'self' memblokir inline.
-  return `<script src="/theme-init.js?v=0.10.3"></script>`;
+  return `<script src="/theme-init.js?v=0.10.4"></script>`;
 }
 
 export function themeToggleButton(): string {
@@ -100,13 +100,13 @@ export function layout(
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
 ${faviconLink(opts.headerLogo)}
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.10.3">
+<link rel="stylesheet" href="/styles.css?v=0.10.4">
 </head>
 <body>
 ${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js?v=0.10.3" defer></script>
+<script src="/app.js?v=0.10.4" defer></script>
 </body>
 </html>`;
 }
@@ -145,6 +145,12 @@ export function avatarHtml(user: HeaderUser, cls = "header-avatar"): string {
   return `<span class="${cls} is-initials" aria-hidden="true">${esc(initialsOf(user.nama))}</span>`;
 }
 
+// Header situs satu-satunya untuk publik + peserta. Tombol CTA
+// "Daftar Sekarang" sudut kanan atas hanya untuk pengunjung umum:
+// peserta yang sudah login (apalagi sudah membayar) tidak diajak
+// daftar lagi (kata Pak Gun 1 Jan 2027, 0.10.4). Karena disembunyikan
+// di sini, semua halaman berheader peserta kena sekaligus: landing,
+// dashboard, profil, ajak-teman, Tambah Program, halaman legal.
 export function header(
   content: SiteContent,
   opts: { loggedIn?: boolean; user?: HeaderUser | null } = {},
@@ -164,7 +170,7 @@ export function header(
   ${bellButton()}
   ${themeToggleButton()}
   ${opts.user ? `<a class="header-avatar-link" href="/profil" title="Profil saya" aria-label="Profil saya">${avatarHtml(opts.user)}</a>` : ""}
-  <a class="btn btn-primary btn-small header-cta" href="/#level">${esc(content.hero.ctaText)}</a>
+  ${opts.loggedIn || opts.user ? "" : `<a class="btn btn-primary btn-small header-cta" href="/#level">${esc(content.hero.ctaText)}</a>`}
 </header>`;
 }
 
@@ -191,7 +197,7 @@ export function participantSidebar(active: string, csrf: string): string {
 }
 
 export function participantFooter(): string {
-  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.3</p></footer>`;
+  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.4</p></footer>`;
 }
 
 export function footer(content: SiteContent, opts: { participant?: boolean } = {}): string {
@@ -214,7 +220,7 @@ export function footer(content: SiteContent, opts: { participant?: boolean } = {
       <a href="/admin">Panel Admin</a>
     </nav>
   </div>
-  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.3</p></div>
+  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.4</p></div>
 </footer>`;
 }
 
@@ -466,7 +472,7 @@ ${participant ? participantSidebar("", opts.csrf!) : ""}
   <section class="section" id="mentor">
     <div class="section-inner">
       <article class="glass mentor-card">
-        <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.3"}" alt="Logo mentor" width="104" height="104">
+        <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.4"}" alt="Logo mentor" width="104" height="104">
         <div>
           <h2>${esc(sections.mentorTitle)}</h2>
           <p>${escEm(sections.mentorText)}</p>
