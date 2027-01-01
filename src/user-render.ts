@@ -2,7 +2,7 @@ import { formatRupiah, publicPrograms, sortedPrograms, type Program, type SiteCo
 import { avatarHtml, esc, footer, header, layout, participantFooter, participantSidebar, passwordInput, priceHtml, waLink } from "./render";
 import { displayWa, enrollmentFinalPrice, formatTanggal, type Enrollment, type User } from "./users";
 import type { BonusClaim, Certificate, PaymentProof } from "./fase3";
-import { visibleBonus } from "./content";
+import { resolveSections, visibleBonus } from "./content";
 
 export interface DaftarValues {
   nama?: string;
@@ -146,7 +146,9 @@ ${header(content, { loggedIn, user: opts.user ?? null })}
   </div>
 </main>
 ${footer(content)}`;
-  return layout(loggedIn ? "Tambah Program — Gezy Academy" : "Daftar — Gezy Academy", body);
+  return layout(loggedIn ? "Tambah Program — Gezy Academy" : "Daftar — Gezy Academy", body, {
+    headerLogo: resolveSections(content).headerLogo,
+  });
 }
 
 export function renderMasuk(
@@ -176,7 +178,7 @@ ${header(content)}
   </div>
 </main>
 ${footer(content)}`;
-  return layout("Masuk — Gezy Academy", body);
+  return layout("Masuk — Gezy Academy", body, { headerLogo: resolveSections(content).headerLogo });
 }
 
 function statusBadge(enrollment: Enrollment, proof?: PaymentProof | null): string {
@@ -423,7 +425,9 @@ ${participantSidebar("dashboard", opts.csrf)}
   </div>
 </main>
 ${participantFooter()}`;
-  return layout("Dashboard Saya — Gezy Academy", body);
+  return layout("Dashboard Saya — Gezy Academy", body, {
+    headerLogo: resolveSections(content).headerLogo,
+  });
 }
 
 // Profil peserta (0.9.2): ubah nama + unggah/ganti/hapus foto profil.
@@ -487,5 +491,7 @@ ${participantSidebar("profil", opts.csrf)}
   </div>
 </main>
 ${participantFooter()}`;
-  return layout("Profil Saya — Gezy Academy", body);
+  return layout("Profil Saya — Gezy Academy", body, {
+    headerLogo: resolveSections(content).headerLogo,
+  });
 }

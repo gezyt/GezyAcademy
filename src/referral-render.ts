@@ -1,6 +1,6 @@
-import { formatRupiah, type SiteContent } from "./content";
+import { formatRupiah, resolveSections, type SiteContent } from "./content";
 import { adminLayout, adminNav } from "./admin-render";
-import { bellButton, esc, header, layout, participantFooter, participantSidebar, themeToggleButton } from "./render";
+import { bellButton, brandMark, esc, header, layout, participantFooter, participantSidebar, themeToggleButton } from "./render";
 import { displayWa, formatTanggal, type User } from "./users";
 import {
   renderPromoText,
@@ -113,7 +113,9 @@ ${participantSidebar("ajak-teman", opts.csrf)}
   </div>
 </main>
 ${participantFooter()}`;
-  return layout("Ajak Rekan, Dapat Bonus — Gezy Academy", body);
+  return layout("Ajak Rekan, Dapat Bonus — Gezy Academy", body, {
+    headerLogo: resolveSections(content).headerLogo,
+  });
 }
 
 export function renderAdminReferral(
@@ -185,7 +187,7 @@ export function renderAdminReferral(
     .join("");
 
   const body = `<header class="site-header admin-header">
-    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a>
+    <a class="brand" href="/">${brandMark(resolveSections(content).headerLogo)}<span class="brand-text">Gezy<em>Academy</em></span></a>
     <span class="admin-title">Panel Admin — Referral &amp; Poin</span>
     ${bellButton()}
     ${themeToggleButton()}
@@ -262,5 +264,5 @@ export function renderAdminReferral(
       }
     </section>
   </main>`;
-  return adminLayout("Referral & Poin", body);
+  return adminLayout("Referral & Poin", body, resolveSections(content).headerLogo);
 }

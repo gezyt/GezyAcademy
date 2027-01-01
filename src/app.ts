@@ -4,7 +4,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { DEFAULT_INFO, DEFAULT_SECTIONS, firstLmsLink, LIMITS, visibleBonus, type Program, type ProgramStatus, type SiteContent } from "./content";
 import { getContent, publishDraft, saveDraft } from "./db";
 import { adminNav, renderAdmin, renderAdminLogin, renderAdminPenghubungLms, renderAdminPeserta } from "./admin-render";
-import { animatedBackground, bellButton, renderLanding, renderLegalPage, renderNotFound, themeInitScript, themeToggleButton } from "./render";
+import { animatedBackground, bellButton, brandMark, faviconLink, renderLanding, renderLegalPage, renderNotFound, themeInitScript, themeToggleButton } from "./render";
 import { renderDashboard, renderDaftarForm, renderMasuk, renderProfil } from "./user-render";
 import {
   listNotifications,
@@ -83,7 +83,7 @@ import {
   type User,
 } from "./users";
 
-export const VERSION = "0.10.1";
+export const VERSION = "0.10.2";
 const SESSION_COOKIE = "gezy_admin_session";
 const SESSION_DAYS = 7;
 const USER_COOKIE = "gezy_user_session";
@@ -301,6 +301,9 @@ export function applyAdminForm(
     // (= kembali logo GezyTech bawaan).
     mentorLogo:
       str(body, "section_mentor_logo_reset") === "1" ? "" : (next.sections?.mentorLogo ?? ""),
+    // Logo header + favicon: pola sama seperti logo mentor.
+    headerLogo:
+      str(body, "section_header_logo_reset") === "1" ? "" : (next.sections?.headerLogo ?? ""),
     ctaTitle: cleanWithDefault(str(body, "section_cta_title"), next.sections?.ctaTitle ?? "", DEFAULT_SECTIONS.ctaTitle, LIMITS.sectionTitle),
     ctaText: cleanWithDefault(str(body, "section_cta_text"), next.sections?.ctaText ?? "", DEFAULT_SECTIONS.ctaText, LIMITS.sectionLead),
     costTitle: cleanWithDefault(str(body, "section_cost_title"), next.sections?.costTitle ?? "", DEFAULT_SECTIONS.costTitle, LIMITS.sectionTitle),
@@ -619,6 +622,25 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
   // Tautan tombol "Buka LMS" sidebar admin (0.9.7): field Tautan LMS
   // privat kartu terbit pertama yang terisi; kosong = tombol sembunyi.
   const adminLmsLink = () => firstLmsLink(getContent(db).published);
+  // Logo header terbit untuk halaman admin/sertifikat yang tidak
+  // membawa konten sendiri; draft hanya tampil di Isi Penawaran +
+  // Pratinjau Draft.
+  const publishedHeaderLogo = () => getContent(db).published.sections?.headerLogo ?? "";
+  const serveUploadedLogo = async (dir: string, name: string) => {
+    const base = basename(name);
+    if (!/^[a-f0-9]{32}\.(png|jpg|webp)$/.test(base)) return htmlResponse(renderNotFound(), 404);
+    const file = Bun.file(join(uploadDir, dir, base));
+    if (!(await file.exists())) return htmlResponse(renderNotFound(), 404);
+    const ext = base.split(".").pop();
+    return new Response(file, {
+      headers: {
+        "content-type": ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg",
+        "content-security-policy": "sandbox",
+        "x-content-type-options": "nosniff",
+        "cache-control": "public, max-age=86400",
+      },
+    });
+  };
 
   const app = new Elysia()
     .get("/oauth/authorize", ({ request }) => oauth.authorize(db, request, getUserSession(db, request)?.user.id ?? null, getSession(db, request) !== null))
@@ -638,27 +660,33 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
         headers: { "content-type": "text/css; charset=utf-8", "cache-control": "public, max-age=3600", ...SECURITY_HEADERS },
       });
     })
-    .get("/favicon.svg", async () => new Response(Bun.file(`${publicDir}/favicon.svg`), {
-        headers: { "content-type": "image/svg+xml", "cache-control": "public, max-age=86400", ...SECURITY_HEADERS },
-      }))
+    // Favicon mengikuti logo header terbit (0.10.2); halaman yang
+    // tahu nama logonya menaut langsung /logo-header/<nama>, rute ini
+    // menutup halaman lain (404, backup) yang menaut /favicon.svg.
+    .get("/favicon.svg", async () => {
+      const headerLogo = publishedHeaderLogo();
+      if (/^[a-f0-9]{32}\.(png|jpg|webp)$/.test(headerLogo)) {
+        const file = Bun.file(join(uploadDir, "logo-header", headerLogo));
+        if (await file.exists()) {
+          const ext = headerLogo.split(".").pop();
+          return new Response(file, {
+            headers: {
+              "content-type": ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg",
+              "cache-control": "no-cache",
+              ...SECURITY_HEADERS,
+            },
+          });
+        }
+      }
+      return new Response(Bun.file(`${publicDir}/favicon.svg`), {
+        headers: { "content-type": "image/svg+xml", "cache-control": "no-cache", ...SECURITY_HEADERS },
+      });
+    })
     .get("/logo-gezytech.png", async () => new Response(Bun.file(`${publicDir}/logo-gezytech.png`), {
         headers: { "content-type": "image/png", "cache-control": "public, max-age=86400", ...SECURITY_HEADERS },
       }))
-    .get("/logo-mentor/:name", async ({ params }) => {
-      const name = basename(params.name);
-      if (!/^[a-f0-9]{32}\.(png|jpg|webp)$/.test(name)) return htmlResponse(renderNotFound(), 404);
-      const file = Bun.file(join(uploadDir, "logo-mentor", name));
-      if (!(await file.exists())) return htmlResponse(renderNotFound(), 404);
-      const ext = name.split(".").pop();
-      return new Response(file, {
-        headers: {
-          "content-type": ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg",
-          "content-security-policy": "sandbox",
-          "x-content-type-options": "nosniff",
-          "cache-control": "public, max-age=86400",
-        },
-      });
-    })
+    .get("/logo-mentor/:name", ({ params }) => serveUploadedLogo("logo-mentor", params.name))
+    .get("/logo-header/:name", ({ params }) => serveUploadedLogo("logo-header", params.name))
     .get("/syarat", () => htmlResponse(renderLegalPage(getContent(db).published, "syarat")))
     .get("/privasi", () => htmlResponse(renderLegalPage(getContent(db).published, "privasi")))
     .get("/refund", () => htmlResponse(renderLegalPage(getContent(db).published, "refund")))
@@ -1220,22 +1248,22 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
     })
     .get("/admin/login", ({ request }) => {
       if (adminPassword && getSession(db, request)) return redirect("/admin");
-      return htmlResponse(renderAdminLogin({ configured: Boolean(adminPassword) }));
+      return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: Boolean(adminPassword) }));
     })
     .post("/admin/login", ({ request, body }) => {
       if (!adminPassword) {
-        return htmlResponse(renderAdminLogin({ configured: false }), 503);
+        return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: false }), 503);
       }
-      if (!originOk(request)) return htmlResponse(renderAdminLogin({ configured: true, error: "Permintaan ditolak." }), 403);
+      if (!originOk(request)) return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: true, error: "Permintaan ditolak." }), 403);
       if (loginRateLimited(request)) {
         return htmlResponse(
-          renderAdminLogin({ configured: true, error: "Terlalu banyak percobaan masuk. Coba lagi beberapa menit lagi." }),
+          renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: true, error: "Terlalu banyak percobaan masuk. Coba lagi beberapa menit lagi." }),
           429,
         );
       }
       const password = str((body ?? {}) as FormBody, "password") ?? "";
       if (!safeEqual(password, adminPassword)) {
-        return htmlResponse(renderAdminLogin({ configured: true, error: "Kata sandi salah. Silakan coba lagi." }), 401);
+        return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: true, error: "Kata sandi salah. Silakan coba lagi." }), 401);
       }
       const { token } = createSession(db);
       return redirect("/admin", { "set-cookie": sessionCookie(token, request) });
@@ -1249,7 +1277,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       return redirect("/", { "set-cookie": clearCookie() });
     })
     .get("/admin", ({ request, query }) => {
-      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: false }), 503);
       const session = getSession(db, request);
       if (!session) return redirect("/admin/login");
       const { draft, draftDirty } = getContent(db);
@@ -1276,14 +1304,16 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
           ),
         );
         const next = applyAdminForm(draft, form, protectedSlugs);
-        // Logo mentor (0.10.1): unggahan opsional di form yang sama,
-        // divalidasi magic bytes seperti foto profil; nama acak masuk
-        // draft, jadi ikut alur Pratinjau -> Terbitkan.
-        const logoFile = (body as Record<string, unknown> | null)?.section_mentor_logo;
-        if (logoFile instanceof File && logoFile.size > 0) {
+        // Logo mentor (0.10.1) + logo header/favicon (0.10.2):
+        // unggahan opsional di form yang sama, divalidasi magic bytes
+        // seperti foto profil; nama acak masuk draft, jadi ikut alur
+        // Pratinjau -> Terbitkan.
+        const storeLogo = async (field: string, dir: string, label: string) => {
+          const logoFile = (body as Record<string, unknown> | null)?.[field];
+          if (!(logoFile instanceof File) || logoFile.size === 0) return null;
           const bytes = new Uint8Array(await logoFile.arrayBuffer());
           if (bytes.length > 2 * 1024 * 1024) {
-            throw new Error("Logo mentor maksimal 2 MB. Perkecil ukuran berkas lalu unggah lagi.");
+            throw new Error(`${label} maksimal 2 MB. Perkecil ukuran berkas lalu unggah lagi.`);
           }
           const ext =
             bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
@@ -1295,13 +1325,17 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
                     String.fromCharCode(...bytes.slice(8, 12)) === "WEBP"
                   ? "webp"
                   : null;
-          if (!ext) throw new Error("Format logo mentor harus JPG, PNG, atau WebP yang asli.");
-          const logoDir = join(uploadDir, "logo-mentor");
+          if (!ext) throw new Error(`Format ${label.toLowerCase()} harus JPG, PNG, atau WebP yang asli.`);
+          const logoDir = join(uploadDir, dir);
           mkdirSync(logoDir, { recursive: true });
           const storedName = `${randomBytes(16).toString("hex")}.${ext}`;
           await Bun.write(join(logoDir, storedName), bytes);
-          next.sections.mentorLogo = storedName;
-        }
+          return storedName;
+        };
+        const mentorLogoName = await storeLogo("section_mentor_logo", "logo-mentor", "Logo mentor");
+        if (mentorLogoName) next.sections.mentorLogo = mentorLogoName;
+        const headerLogoName = await storeLogo("section_header_logo", "logo-header", "Logo header");
+        if (headerLogoName) next.sections.headerLogo = headerLogoName;
         saveDraft(db, next);
       } catch (err) {
         return htmlResponse(
@@ -1345,7 +1379,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       return redirect("/admin?pesan=terbit");
     })
     .get("/admin/peserta", ({ request, query }) => {
-      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: false }), 503);
       const session = getSession(db, request);
       if (!session) return redirect("/admin/login");
       const filter = {
@@ -1702,16 +1736,16 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
     })
     .get("/sertifikat/:code", ({ params }) => {
       const cert = getCertificateByCode(db, params.code);
-      return htmlResponse(renderSertifikat(cert), cert ? 200 : 404);
+      return htmlResponse(renderSertifikat(cert, publishedHeaderLogo()), cert ? 200 : 404);
     })
     .get("/admin/penghubung-lms", ({ request, query }) => {
-      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: false }), 503);
       const session = getSession(db, request);
       if (!session) return redirect("/admin/login");
       const cfg = oauth.oauthConfig(db);
       const row = oauth.getLmsSettings(db);
       return htmlResponse(renderAdminPenghubungLms({
-        csrf: session.csrf, enabled: cfg.enabled, source: cfg.source, lmsLink: adminLmsLink(),
+        csrf: session.csrf, enabled: cfg.enabled, source: cfg.source, lmsLink: adminLmsLink(), headerLogo: publishedHeaderLogo(),
         redirectUri: row?.redirect_uri || cfg.redirects[0] || "",
         updatedAt: row?.updated_at,
         message: query.pesan === "tersimpan" ? "Alamat callback tersimpan."
@@ -1721,7 +1755,7 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
       }));
     })
     .post("/admin/penghubung-lms", ({ request, body }) => {
-      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: false }), 503);
       const session = getSession(db, request);
       if (!session) return redirect("/admin/login");
       const form = (body ?? {}) as FormBody;
@@ -1746,21 +1780,21 @@ export function createApp({ db, adminPassword, publicDir, uploadDir = "data/uplo
         const secret = oauth.rotateLmsSecret(db, redirectUri);
         const cfg = oauth.oauthConfig(db);
         return htmlResponse(renderAdminPenghubungLms({
-          csrf: session.csrf, enabled: cfg.enabled, source: cfg.source, lmsLink: adminLmsLink(),
+          csrf: session.csrf, enabled: cfg.enabled, source: cfg.source, lmsLink: adminLmsLink(), headerLogo: publishedHeaderLogo(),
           redirectUri, updatedAt: oauth.getLmsSettings(db)?.updated_at, newSecret: secret,
         }));
       }
       return fail("Aksi tidak dikenal.");
     })
     .get("/admin/backup", ({ request, query }) => {
-      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: false }), 503);
       const session = getSession(db, request);
       if (!session) return redirect("/admin/login");
       const msg = query.pesan === "restore-ok" ? "Restore selesai. Database kini berisi data dari berkas backup; salinan pra-restore tersimpan di samping database."
         : undefined;
       const err = typeof query.gagal === "string" ? query.gagal : undefined;
-      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title><link rel="icon" type="image/svg+xml" href="/favicon.svg">${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.10.1"></head>
-<body class="admin-body">${animatedBackground()}<header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Backup & Restore</span>${bellButton()}${themeToggleButton()}<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${session.csrf}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
+      return htmlResponse(`<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Backup & Restore — Admin Gezy Academy</title>${faviconLink(publishedHeaderLogo())}${themeInitScript()}<link rel="stylesheet" href="/styles.css?v=0.10.2"></head>
+<body class="admin-body">${animatedBackground()}<header class="site-header admin-header"><a class="brand" href="/">${brandMark(publishedHeaderLogo())}<span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Backup & Restore</span>${bellButton()}${themeToggleButton()}<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${session.csrf}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
 <main class="admin-main">${msg ? `<p class="form-success" role="status">${msg}</p>` : ""}${err ? `<p class="form-error" role="alert">${err}</p>` : ""}
 ${adminNav(session.csrf, "backup", adminLmsLink())}
 <section class="admin-section"><h2>Backup</h2><p>Unduh salinan lengkap database (peserta, enrollment, pembayaran, sertifikat, kupon, referral, isi penawaran).</p>
@@ -1771,10 +1805,10 @@ ${adminNav(session.csrf, "backup", adminLmsLink())}
 <label class="form-field"><span>Berkas backup (.db)</span><input type="file" name="backup" accept=".db,.sqlite" required></label>
 <label class="check-field"><input type="checkbox" name="konfirmasi" value="1" required> Saya paham isi database saat ini akan diganti isi berkas backup ini.</label>
 <button class="btn btn-primary" type="submit">Restore Database</button></form></section>
-</main><script src="/app.js?v=0.10.1" defer></script></body></html>`);
+</main><script src="/app.js?v=0.10.2" defer></script></body></html>`);
     })
     .get("/admin/backup/unduh", ({ request }) => {
-      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: false }), 503);
       if (!getSession(db, request)) return redirect("/admin/login");
       const stamp = new Date().toISOString().slice(0, 19).replaceAll(/[:T]/g, "-");
       return new Response(backupBytes(db), { headers: {
@@ -1783,7 +1817,7 @@ ${adminNav(session.csrf, "backup", adminLmsLink())}
         ...SECURITY_HEADERS } });
     })
     .post("/admin/backup/restore", async ({ request, body }) => {
-      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: false }), 503);
       const session = getSession(db, request);
       if (!session) return redirect("/admin/login");
       const form = (body ?? {}) as Record<string, unknown>;
@@ -1801,7 +1835,7 @@ ${adminNav(session.csrf, "backup", adminLmsLink())}
       return redirect("/admin/backup?pesan=restore-ok");
     })
     .get("/admin/ringkasan", ({ request, query }) => {
-      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: false }), 503);
       const session = getSession(db, request);
       if (!session) return redirect("/admin/login");
       const unpaid = listParticipants(db, { paymentStatus: "unpaid" }).filter(
@@ -1809,13 +1843,13 @@ ${adminNav(session.csrf, "backup", adminLmsLink())}
       );
       return htmlResponse(
         renderAdminRingkasan(adminSummary(db), unpaid, {
-          csrf: session.csrf, lmsLink: adminLmsLink(),
+          csrf: session.csrf, lmsLink: adminLmsLink(), headerLogo: publishedHeaderLogo(),
           message: query.pesan === "diingatkan" ? "Peserta ditandai sudah diingatkan." : undefined,
         }),
       );
     })
     .get("/admin/kupon", ({ request, query }) => {
-      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: false }), 503);
       const session = getSession(db, request);
       if (!session) return redirect("/admin/login");
       const { published } = getContent(db);
@@ -1900,12 +1934,12 @@ ${adminNav(session.csrf, "backup", adminLmsLink())}
       return redirect("/admin/kupon?pesan=kupon-dihapus");
     })
     .get("/admin/klaim-bonus", ({ request, query }) => {
-      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: false }), 503);
       const session = getSession(db, request);
       if (!session) return redirect("/admin/login");
       return htmlResponse(
         renderAdminKlaimBonus(listClaims(db), {
-          csrf: session.csrf, lmsLink: adminLmsLink(),
+          csrf: session.csrf, lmsLink: adminLmsLink(), headerLogo: publishedHeaderLogo(),
           message: query.pesan === "klaim-diperbarui" ? "Status klaim bonus diperbarui." : undefined,
         }),
       );
@@ -2071,7 +2105,7 @@ ${adminNav(session.csrf, "backup", adminLmsLink())}
       return redirect("/admin/peserta?pesan=enrollment-dihapus");
     })
     .get("/admin/referral", ({ request, query }) => {
-      if (!adminPassword) return htmlResponse(renderAdminLogin({ configured: false }), 503);
+      if (!adminPassword) return htmlResponse(renderAdminLogin({ headerLogo: publishedHeaderLogo(), configured: false }), 503);
       const session = getSession(db, request);
       if (!session) return redirect("/admin/login");
       const { published } = getContent(db);

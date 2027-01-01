@@ -65,7 +65,7 @@ export const DEFAULT_REFERRAL: ReferralSettings = {
 };
 
 /**
- * Judul + kalimat pengantar bagian-bagian landing (0.9.4, mentor 0.10.1, kata Pak Gun
+ * Judul + kalimat pengantar bagian-bagian landing (0.9.4, mentor 0.10.1, logo header 0.10.2, kata Pak Gun
  * 31 Des 2026). Kosong = teks bawaan DEFAULT_SECTIONS persis seperti
  * tampilan sebelumnya; admin mengisi hanya yang mau diganti.
  */
@@ -90,6 +90,8 @@ export interface SectionTexts {
   mentorPoint2: string;
   /** Nama berkas logo mentor unggahan admin; kosong = logo GezyTech bawaan. */
   mentorLogo: string;
+  /** Nama berkas logo header unggahan admin; kosong = tanda G bawaan. Favicon mengikuti logo ini. */
+  headerLogo: string;
   ctaTitle: string;
   ctaText: string;
 }
@@ -120,6 +122,7 @@ export const DEFAULT_SECTIONS: SectionTexts = {
   mentorPoint1: "Penulis buku *Ngobrol, Jadi Aplikasi*",
   mentorPoint2: "Pembangun ekosistem aplikasi Gezy yang dipakai sungguhan di sekolah",
   mentorLogo: "",
+  headerLogo: "",
   ctaTitle: "Siap mulai dari ngobrol, jadi aplikasi?",
   ctaText:
     "Pilih Penawaran 1 untuk belajarnya, atau Penawaran 2 sekalian mendapat bonus 1 aplikasi Gezy siap pakai dan siap oprek.",
@@ -145,6 +148,7 @@ export const EMPTY_SECTIONS: SectionTexts = {
   mentorPoint1: "",
   mentorPoint2: "",
   mentorLogo: "",
+  headerLogo: "",
   ctaTitle: "",
   ctaText: "",
 };
@@ -174,6 +178,7 @@ export function resolveSections(content: SiteContent): SectionTexts {
     mentorPoint1: pick(raw.mentorPoint1, DEFAULT_SECTIONS.mentorPoint1),
     mentorPoint2: pick(raw.mentorPoint2, DEFAULT_SECTIONS.mentorPoint2),
     mentorLogo: typeof raw.mentorLogo === "string" ? raw.mentorLogo : "",
+    headerLogo: typeof raw.headerLogo === "string" ? raw.headerLogo : "",
     ctaTitle: pick(raw.ctaTitle, DEFAULT_SECTIONS.ctaTitle),
     ctaText: pick(raw.ctaText, DEFAULT_SECTIONS.ctaText),
   };
@@ -576,6 +581,11 @@ export function normalizeContent(content: SiteContent): SiteContent {
       typeof rawSections.mentorLogo === "string" &&
       /^[a-f0-9]{32}\.(png|jpg|webp)$/.test(rawSections.mentorLogo)
         ? rawSections.mentorLogo
+        : "",
+    headerLogo:
+      typeof rawSections.headerLogo === "string" &&
+      /^[a-f0-9]{32}\.(png|jpg|webp)$/.test(rawSections.headerLogo)
+        ? rawSections.headerLogo
         : "",
     ctaTitle: cleanSection(rawSections.ctaTitle, LIMITS.sectionTitle),
     ctaText: cleanSection(rawSections.ctaText, LIMITS.sectionLead),

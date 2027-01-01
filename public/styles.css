@@ -108,6 +108,7 @@ p { margin: 0 0 1em; }
   background: linear-gradient(135deg, var(--violet), var(--blue) 55%, var(--orange));
   box-shadow: 0 8px 24px rgba(124, 92, 255, 0.5);
 }
+.brand-mark-img { object-fit: cover; background: none; }
 .brand-text { font-size: 1.3rem; font-weight: 800; letter-spacing: 0.2px; }
 .brand-text em {
   font-style: normal;

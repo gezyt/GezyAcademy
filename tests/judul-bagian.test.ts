@@ -247,7 +247,7 @@ describe("judul & pengantar bagian landing bisa diubah admin (0.9.4)", () => {
     );
     expect(unggah.status).toBe(302);
     landing = await (await get(app, "/")).text();
-    expect(landing).toContain("/logo-gezytech.png?v=0.10.1");
+    expect(landing).toContain("/logo-gezytech.png?v=0.10.2");
     const pratinjauLogo = await (await get(app, "/?pratinjau=1", admin.cookie)).text();
     const logoUrl = pratinjauLogo.match(/\/logo-mentor\/[a-f0-9]{32}\.png/)?.[0] ?? "";
     expect(logoUrl).not.toBe("");
@@ -288,7 +288,89 @@ describe("judul & pengantar bagian landing bisa diubah admin (0.9.4)", () => {
     );
     await postForm(app, "/admin/terbitkan", { csrf: admin.csrf }, admin.cookie);
     landing = await (await get(app, "/")).text();
-    expect(landing).toContain("/logo-gezytech.png?v=0.10.1");
+    expect(landing).toContain("/logo-gezytech.png?v=0.10.2");
     expect(landing).not.toContain("/logo-mentor/");
+  });
+
+  test("logo header + favicon bisa diganti admin: draft-pratinjau-terbit, reset bawaan (0.10.2)", async () => {
+    const { app } = makeApp();
+    const admin = await loginAdmin(app);
+    // Bawaan: tanda G + favicon.svg.
+    let landing = await (await get(app, "/")).text();
+    expect(landing).toContain('<span class="brand-mark" aria-hidden="true">G</span>');
+    expect(landing).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg">');
+    const faviconAwal = await get(app, "/favicon.svg");
+    expect(faviconAwal.headers.get("content-type")).toContain("image/svg+xml");
+    // Form admin memuat kolom logo header.
+    const adminAwal = await (await get(app, "/admin", admin.cookie)).text();
+    expect(adminAwal).toContain("Logo header (sudut kiri atas) &amp; favicon");
+    expect(adminAwal).toContain('name="section_header_logo"');
+
+    // Unggah -> draft: pratinjau + panel admin memakai logo baru,
+    // publik + favicon tetap bawaan sampai Terbitkan.
+    const logoForm = new FormData();
+    logoForm.set("csrf", admin.csrf);
+    logoForm.set("section_header_logo", new File([PNG_1X1], "logo.png", { type: "image/png" }));
+    const unggah = await app.handle(
+      new Request("http://localhost/admin/simpan", {
+        method: "POST",
+        headers: { cookie: admin.cookie },
+        body: logoForm,
+      }),
+    );
+    expect(unggah.status).toBe(302);
+    landing = await (await get(app, "/")).text();
+    expect(landing).toContain('<span class="brand-mark" aria-hidden="true">G</span>');
+    expect(landing).not.toContain("/logo-header/");
+    const pratinjau = await (await get(app, "/?pratinjau=1", admin.cookie)).text();
+    const logoUrl = pratinjau.match(/\/logo-header\/[a-f0-9]{32}\.png/)?.[0] ?? "";
+    expect(logoUrl).not.toBe("");
+    expect(pratinjau).toContain(`<link rel="icon" type="image/png" href="${logoUrl}">`);
+    const logoRes = await get(app, logoUrl);
+    expect(logoRes.status).toBe(200);
+    expect(logoRes.headers.get("content-type")).toBe("image/png");
+    const adminHtml = await (await get(app, "/admin", admin.cookie)).text();
+    expect(adminHtml).toContain(logoUrl);
+    expect(adminHtml).toContain('name="section_header_logo_reset"');
+
+    // Terbitkan: header, footer, favicon landing + rute /favicon.svg
+    // semuanya mengikuti logo unggahan.
+    await postForm(app, "/admin/terbitkan", { csrf: admin.csrf }, admin.cookie);
+    landing = await (await get(app, "/")).text();
+    expect(landing).toContain(`<img class="brand-mark brand-mark-img" src="${logoUrl}"`);
+    expect(landing).toContain(`<link rel="icon" type="image/png" href="${logoUrl}">`);
+    expect(landing).not.toContain('href="/favicon.svg"');
+    const faviconBaru = await get(app, "/favicon.svg");
+    expect(faviconBaru.status).toBe(200);
+    expect(faviconBaru.headers.get("content-type")).toBe("image/png");
+
+    // Berkas bukan gambar ditolak berpesan jelas.
+    const badForm = new FormData();
+    badForm.set("csrf", admin.csrf);
+    badForm.set("section_header_logo", new File(["bukan gambar"], "logo.txt", { type: "text/plain" }));
+    const badRes = await app.handle(
+      new Request("http://localhost/admin/simpan", {
+        method: "POST",
+        headers: { cookie: admin.cookie },
+        body: badForm,
+      }),
+    );
+    expect(badRes.status).toBe(400);
+    expect(await badRes.text()).toContain("Format logo header harus JPG, PNG, atau WebP");
+
+    // Centang kembali bawaan + terbitkan: tanda G + favicon.svg lagi.
+    await postForm(
+      app,
+      "/admin/simpan",
+      { csrf: admin.csrf, section_header_logo_reset: "1" },
+      admin.cookie,
+    );
+    await postForm(app, "/admin/terbitkan", { csrf: admin.csrf }, admin.cookie);
+    landing = await (await get(app, "/")).text();
+    expect(landing).toContain('<span class="brand-mark" aria-hidden="true">G</span>');
+    expect(landing).toContain('<link rel="icon" type="image/svg+xml" href="/favicon.svg">');
+    expect(landing).not.toContain("/logo-header/");
+    const faviconBawaan = await get(app, "/favicon.svg");
+    expect(faviconBawaan.headers.get("content-type")).toContain("image/svg+xml");
   });
 });

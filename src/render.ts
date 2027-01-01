@@ -60,14 +60,37 @@ ${wave("bg-wave-3", 245, 50)}
 // supaya tidak berkedip.
 export function themeInitScript(): string {
   // Berkas terpisah, bukan inline: CSP script-src 'self' memblokir inline.
-  return `<script src="/theme-init.js?v=0.10.1"></script>`;
+  return `<script src="/theme-init.js?v=0.10.2"></script>`;
 }
 
 export function themeToggleButton(): string {
   return `<button type="button" class="theme-toggle" data-theme-toggle aria-label="Ganti ke tema terang" aria-pressed="false" title="Ganti tema gelap/terang"><span class="theme-sun" aria-hidden="true">☀️</span><span class="theme-moon" aria-hidden="true">🌙</span></button>`;
 }
 
-export function layout(title: string, body: string, opts: { preview?: boolean } = {}): string {
+const LOGO_NAME = /^[a-f0-9]{32}\.(png|jpg|webp)$/;
+
+/** Tanda brand sudut kiri atas: logo header unggahan admin, atau G bawaan. */
+export function brandMark(headerLogo = ""): string {
+  return LOGO_NAME.test(headerLogo)
+    ? `<img class="brand-mark brand-mark-img" src="/logo-header/${esc(headerLogo)}" alt="" width="38" height="38">`
+    : `<span class="brand-mark" aria-hidden="true">G</span>`;
+}
+
+/** Favicon mengikuti logo header; kosong = favicon.svg bawaan. */
+export function faviconLink(headerLogo = ""): string {
+  if (!LOGO_NAME.test(headerLogo)) {
+    return `<link rel="icon" type="image/svg+xml" href="/favicon.svg">`;
+  }
+  const ext = headerLogo.split(".").pop();
+  const type = ext === "png" ? "image/png" : ext === "webp" ? "image/webp" : "image/jpeg";
+  return `<link rel="icon" type="${type}" href="/logo-header/${esc(headerLogo)}">`;
+}
+
+export function layout(
+  title: string,
+  body: string,
+  opts: { preview?: boolean; headerLogo?: string } = {},
+): string {
   return `<!doctype html>
 <html lang="id">
 <head>
@@ -75,15 +98,15 @@ export function layout(title: string, body: string, opts: { preview?: boolean } 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+${faviconLink(opts.headerLogo)}
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.10.1">
+<link rel="stylesheet" href="/styles.css?v=0.10.2">
 </head>
 <body>
 ${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js?v=0.10.1" defer></script>
+<script src="/app.js?v=0.10.2" defer></script>
 </body>
 </html>`;
 }
@@ -128,7 +151,7 @@ export function header(
 ): string {
   return `<header class="site-header">
   <a class="brand" href="/">
-    <span class="brand-mark" aria-hidden="true">G</span>
+    ${brandMark(resolveSections(content).headerLogo)}
     <span class="brand-text">Gezy<em>Academy</em></span>
   </a>
   <nav class="site-nav" aria-label="Navigasi utama">
@@ -164,7 +187,7 @@ export function participantSidebar(active: string, csrf: string): string {
 }
 
 export function participantFooter(): string {
-  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.1</p></footer>`;
+  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.2</p></footer>`;
 }
 
 export function footer(content: SiteContent): string {
@@ -172,7 +195,7 @@ export function footer(content: SiteContent): string {
   return `<footer class="site-footer">
   <div class="footer-inner">
     <div>
-      <div class="brand"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></div>
+      <div class="brand">${brandMark(resolveSections(content).headerLogo)}<span class="brand-text">Gezy<em>Academy</em></span></div>
       <p>Pelatihan online/live pemanfaatan Muse dan membangun aplikasi, untuk guru dan umum.</p>
       <p class="footer-note">Gezy Academy adalah pelatihan independen dan bukan program resmi Meta. Muse adalah produk Meta; pelatihan ini mengajarkan pemanfaatannya berdasarkan pengalaman praktik mentor.</p>
     </div>
@@ -187,7 +210,7 @@ export function footer(content: SiteContent): string {
       <a href="/admin">Panel Admin</a>
     </nav>
   </div>
-  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.1</p></div>
+  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.2</p></div>
 </footer>`;
 }
 
@@ -434,7 +457,7 @@ ${header(content, { loggedIn: opts.loggedIn, user: opts.user ?? null })}
   <section class="section" id="mentor">
     <div class="section-inner">
       <article class="glass mentor-card">
-        <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.1"}" alt="Logo mentor" width="104" height="104">
+        <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.2"}" alt="Logo mentor" width="104" height="104">
         <div>
           <h2>${esc(sections.mentorTitle)}</h2>
           <p>${escEm(sections.mentorText)}</p>
@@ -488,7 +511,10 @@ ${footer(content)}
   <div class="sticky-cta-text"><strong>Gezy Academy</strong><span>${cheapest ? `Mulai ${esc(formatRupiah(cheapest.price))}` : "Pelatihan online/live"}</span></div>
   <a class="btn btn-primary" href="#level">${esc(content.hero.ctaText)}</a>
 </div>`;
-  return layout("Gezy Academy — Dari Ngobrol, Jadi Aplikasi", body, opts);
+  return layout("Gezy Academy — Dari Ngobrol, Jadi Aplikasi", body, {
+    preview: opts.preview,
+    headerLogo: sections.headerLogo,
+  });
 }
 
 export type LegalKind = "syarat" | "privasi" | "refund";
@@ -521,7 +547,9 @@ ${header(content)}
   </section>
 </main>
 ${footer(content)}`;
-  return layout(`${doc.title} — Gezy Academy`, body);
+  return layout(`${doc.title} — Gezy Academy`, body, {
+    headerLogo: resolveSections(content).headerLogo,
+  });
 }
 
 export function renderNotFound(): string {

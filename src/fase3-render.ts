@@ -1,12 +1,12 @@
-import { formatRupiah, sortedPrograms, type SiteContent } from "./content";
+import { formatRupiah, resolveSections, sortedPrograms, type SiteContent } from "./content";
 import { adminLayout, adminNav } from "./admin-render";
-import { bellButton, esc, layout, themeToggleButton } from "./render";
+import { bellButton, brandMark, esc, layout, themeToggleButton } from "./render";
 import { displayWa, enrollmentFinalPrice, formatTanggal, type ParticipantRow } from "./users";
 import type { AdminSummary, Certificate, ClaimRow, Coupon } from "./fase3";
 
-function adminHeader(title: string, csrf: string): string {
+function adminHeader(title: string, csrf: string, headerLogo = ""): string {
   return `<header class="site-header admin-header">
-    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a>
+    <a class="brand" href="/">${brandMark(headerLogo)}<span class="brand-text">Gezy<em>Academy</em></span></a>
     <span class="admin-title">Panel Admin — ${esc(title)}</span>
     ${bellButton()}
     ${themeToggleButton()}
@@ -20,7 +20,7 @@ function adminHeader(title: string, csrf: string): string {
 export function renderAdminRingkasan(
   summary: AdminSummary,
   unpaid: ParticipantRow[],
-  opts: { csrf: string; message?: string; error?: string; lmsLink?: string },
+  opts: { csrf: string; message?: string; error?: string; lmsLink?: string; headerLogo?: string },
 ): string {
   const cards: [string, string][] = [
     ["Total peserta", String(summary.totalPeserta)],
@@ -54,7 +54,7 @@ export function renderAdminRingkasan(
     })
     .join("");
 
-  const body = `${adminHeader("Ringkasan", opts.csrf)}
+  const body = `${adminHeader("Ringkasan", opts.csrf, opts.headerLogo)}
   <main class="admin-main admin-main-wide">
     ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
     ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
@@ -97,7 +97,7 @@ export function renderAdminRingkasan(
       }
     </section>
   </main>`;
-  return adminLayout("Ringkasan", body);
+  return adminLayout("Ringkasan", body, opts.headerLogo);
 }
 
 export function renderAdminKupon(
@@ -133,7 +133,7 @@ export function renderAdminKupon(
     )
     .join("");
 
-  const body = `${adminHeader("Kupon Promo", opts.csrf)}
+  const body = `${adminHeader("Kupon Promo", opts.csrf, resolveSections(content).headerLogo)}
   <main class="admin-main admin-main-wide">
     ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
     ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
@@ -183,12 +183,12 @@ export function renderAdminKupon(
       }
     </section>
   </main>`;
-  return adminLayout("Kupon Promo", body);
+  return adminLayout("Kupon Promo", body, resolveSections(content).headerLogo);
 }
 
 export function renderAdminKlaimBonus(
   claims: ClaimRow[],
-  opts: { csrf: string; message?: string; error?: string; lmsLink?: string },
+  opts: { csrf: string; message?: string; error?: string; lmsLink?: string; headerLogo?: string },
 ): string {
   const rows = claims
     .map((c) => {
@@ -222,7 +222,7 @@ export function renderAdminKlaimBonus(
     })
     .join("");
 
-  const body = `${adminHeader("Klaim Bonus", opts.csrf)}
+  const body = `${adminHeader("Klaim Bonus", opts.csrf, opts.headerLogo)}
   <main class="admin-main admin-main-wide">
     ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
     ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
@@ -236,10 +236,10 @@ export function renderAdminKlaimBonus(
         : `<article class="glass daftar-card"><p>Belum ada klaim bonus dari peserta.</p></article>`
     }
   </main>`;
-  return adminLayout("Klaim Bonus", body);
+  return adminLayout("Klaim Bonus", body, opts.headerLogo);
 }
 
-export function renderSertifikat(cert: Certificate | null): string {
+export function renderSertifikat(cert: Certificate | null, headerLogo = ""): string {
   if (!cert) {
     const body = `<main class="daftar-main"><div class="daftar-inner">
       <article class="glass daftar-card">
@@ -248,7 +248,7 @@ export function renderSertifikat(cert: Certificate | null): string {
         <a class="btn btn-primary btn-large" href="/">Kembali ke Beranda</a>
       </article>
     </div></main>`;
-    return layout("Sertifikat Tidak Ditemukan — Gezy Academy", body);
+    return layout("Sertifikat Tidak Ditemukan — Gezy Academy", body, { headerLogo });
   }
   const revoked = Boolean(cert.revoked_at);
   const body = `<main class="certificate-main">
@@ -265,7 +265,7 @@ export function renderSertifikat(cert: Certificate | null): string {
     <article class="certificate ${revoked ? "is-revoked" : ""}">
       <div class="certificate-inner">
         <div class="brand certificate-brand">
-          <span class="brand-mark" aria-hidden="true">G</span>
+          ${brandMark(headerLogo)}
           <span class="brand-text">Gezy<em>Academy</em></span>
         </div>
         <p class="certificate-kicker">Sertifikat Penyelesaian</p>
@@ -289,5 +289,5 @@ export function renderSertifikat(cert: Certificate | null): string {
       </div>
     </article>
   </main>`;
-  return layout(`Sertifikat ${cert.number} — Gezy Academy`, body);
+  return layout(`Sertifikat ${cert.number} — Gezy Academy`, body, { headerLogo });
 }

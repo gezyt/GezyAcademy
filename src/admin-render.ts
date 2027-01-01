@@ -1,23 +1,23 @@
 import { formatRupiah, LIMITS, resolveInfo, resolveSections, sortedFaqs, sortedPrograms, type SiteContent } from "./content";
 import { displayWa, enrollmentFinalPrice, formatTanggal, type ParticipantRow } from "./users";
 import type { BonusClaim, Certificate, PaymentProof } from "./fase3";
-import { animatedBackground, avatarHtml, bellButton, esc, passwordInput, themeInitScript, themeToggleButton } from "./render";
+import { animatedBackground, avatarHtml, bellButton, brandMark, esc, faviconLink, passwordInput, themeInitScript, themeToggleButton } from "./render";
 
-export function adminLayout(title: string, body: string): string {
+export function adminLayout(title: string, body: string, headerLogo = ""): string {
   return `<!doctype html>
 <html lang="id">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} — Admin Gezy Academy</title>
-<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+${faviconLink(headerLogo)}
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.10.1">
+<link rel="stylesheet" href="/styles.css?v=0.10.2">
 </head>
 <body class="admin-body">
 ${animatedBackground()}
 ${body}
-<script src="/app.js?v=0.10.1" defer></script>
+<script src="/app.js?v=0.10.2" defer></script>
 </body>
 </html>`;
 }
@@ -46,10 +46,10 @@ export function adminNav(csrf: string, active: string, lmsLink = ""): string {
   </nav></aside>`;
 }
 
-export function renderAdminLogin(opts: { configured: boolean; error?: string }): string {
+export function renderAdminLogin(opts: { configured: boolean; error?: string; headerLogo?: string }): string {
   const body = `<main class="login-main">
   <article class="glass login-card">
-    <div class="login-card-top"><div class="brand"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></div>${themeToggleButton()}</div>
+    <div class="login-card-top"><div class="brand">${brandMark(opts.headerLogo)}<span class="brand-text">Gezy<em>Academy</em></span></div>${themeToggleButton()}</div>
     <h1>Panel Admin</h1>
     ${
       opts.configured
@@ -67,7 +67,7 @@ export function renderAdminLogin(opts: { configured: boolean; error?: string }):
     <p><a href="/">← Kembali ke halaman penawaran</a></p>
   </article>
 </main>`;
-  return adminLayout("Masuk", body);
+  return adminLayout("Masuk", body, opts.headerLogo);
 }
 
 function field(label: string, input: string, hint = ""): string {
@@ -233,7 +233,7 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
     .join("");
 
   const body = `<header class="site-header admin-header">
-    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a>
+    <a class="brand" href="/">${brandMark(sections.headerLogo)}<span class="brand-text">Gezy<em>Academy</em></span></a>
     <span class="admin-title">Panel Admin — Isi Penawaran</span>
     ${bellButton()}
     ${themeToggleButton()}
@@ -282,6 +282,12 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
       <section class="admin-section">
         <h2>Judul &amp; Pengantar Bagian Halaman Utama</h2>
         <p class="table-muted">Kolom sudah terisi teks yang sedang berlaku, tinggal edit yang mau diganti. Mengosongkan kolom lalu Simpan Draft mengembalikannya ke teks bawaan; semua ikut alur Simpan Draft → Pratinjau → Terbitkan.</p>
+        <div class="form-field"><span>Logo header (sudut kiri atas) &amp; favicon</span>
+          ${brandMark(sections.headerLogo)}
+          <input type="file" name="section_header_logo" accept="image/png,image/jpeg,image/webp">
+          <small>${sections.headerLogo ? "Logo unggahan Anda yang sedang dipakai draft. " : "Masih tanda G bawaan. "}Pilih berkas JPG/PNG/WebP maks 2 MB (persegi paling bagus) untuk mengganti logo sudut kiri atas; favicon tab browser mengikuti logo ini. Kosongkan bila tidak diganti. Logo baru tampil di Pratinjau Draft dan berlaku publik sesudah Terbitkan.</small>
+          ${sections.headerLogo ? `<label class="check-field"><input type="checkbox" name="section_header_logo_reset" value="1"> Kembali ke tanda G bawaan</label>` : ""}
+        </div>
         <div class="form-grid">
           ${field("Judul bagian penawaran", textInput("section_offer_title", sections.offerTitle, LIMITS.sectionTitle), "Juga tampil sebagai judul panel penawaran di hero.")}
           ${field("Judul bagian masalah", textInput("section_problem_title", sections.problemTitle, LIMITS.sectionTitle))}
@@ -313,7 +319,7 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
           ${field("Butir centang mentor 2", textInput("section_mentor_point2", sections.mentorPoint2, LIMITS.mentorPoint))}
         </div>
         <div class="form-field"><span>Logo bagian mentor</span>
-          <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.1"}" alt="Logo mentor saat ini" width="104" height="104">
+          <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.2"}" alt="Logo mentor saat ini" width="104" height="104">
           <input type="file" name="section_mentor_logo" accept="image/png,image/jpeg,image/webp">
           <small>${sections.mentorLogo ? "Logo unggahan Anda yang sedang dipakai draft. " : "Masih logo GezyTech bawaan. "}Pilih berkas JPG/PNG/WebP maks 2 MB untuk menggantinya; kosongkan bila tidak diganti. Logo baru tampil di Pratinjau Draft dan berlaku publik sesudah Terbitkan.</small>
           ${sections.mentorLogo ? `<label class="check-field"><input type="checkbox" name="section_mentor_logo_reset" value="1"> Kembali ke logo GezyTech bawaan</label>` : ""}
@@ -404,7 +410,7 @@ export function renderAdmin(content: SiteContent, opts: { csrf: string; draftDir
       </div>
     </form>
   </main>`;
-  return adminLayout("Isi Penawaran", body);
+  return adminLayout("Isi Penawaran", body, sections.headerLogo);
 }
 
 export interface PesertaFilterView {
@@ -574,7 +580,7 @@ export function renderAdminPeserta(
     .join("");
 
   const body = `<header class="site-header admin-header">
-    <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a>
+    <a class="brand" href="/">${brandMark(resolveSections(content).headerLogo)}<span class="brand-text">Gezy<em>Academy</em></span></a>
     <span class="admin-title">Panel Admin — Peserta</span>
     ${bellButton()}
     ${themeToggleButton()}
@@ -619,18 +625,18 @@ export function renderAdminPeserta(
         : `<article class="glass daftar-card"><p>Belum ada peserta yang cocok dengan saringan ini.</p></article>`
     }
   </main>`;
-  return adminLayout("Peserta", body);
+  return adminLayout("Peserta", body, resolveSections(content).headerLogo);
 }
 
 export function renderAdminPenghubungLms(opts: {
   csrf: string; enabled: boolean; source: "database" | "env" | "belum";
   redirectUri: string; updatedAt?: string; newSecret?: string;
-  message?: string; error?: string; lmsLink?: string;
+  message?: string; error?: string; lmsLink?: string; headerLogo?: string;
 }): string {
   const status = opts.enabled
     ? `Aktif — sumber pengaturan: ${opts.source === "database" ? "database (diatur dari halaman ini)" : "variabel lingkungan (.env)"}`
     : "Belum aktif — peserta belum bisa masuk LMS dengan akun Academy.";
-  const body = `<header class="site-header admin-header"><a class="brand" href="/"><span class="brand-mark" aria-hidden="true">G</span><span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Penghubung LMS</span>${bellButton()}${themeToggleButton()}<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${esc(opts.csrf)}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
+  const body = `<header class="site-header admin-header"><a class="brand" href="/">${brandMark(opts.headerLogo)}<span class="brand-text">Gezy<em>Academy</em></span></a><span class="admin-title">Panel Admin — Penghubung LMS</span>${bellButton()}${themeToggleButton()}<form method="post" action="/admin/logout"><input type="hidden" name="csrf" value="${esc(opts.csrf)}"><button class="btn btn-ghost btn-small" type="submit">Keluar</button></form></header>
   <main class="admin-main">
     ${opts.message ? `<p class="form-success" role="status">${esc(opts.message)}</p>` : ""}
     ${opts.error ? `<p class="form-error" role="alert">${esc(opts.error)}</p>` : ""}
@@ -665,5 +671,5 @@ export function renderAdminPenghubungLms(opts: {
       </form>` : ""}
     </section>
   </main>`;
-  return adminLayout("Penghubung LMS", body);
+  return adminLayout("Penghubung LMS", body, opts.headerLogo);
 }
