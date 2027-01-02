@@ -222,7 +222,7 @@ describe("shell peserta (0.9.3)", () => {
       expect(html).toContain("Keluar");
       expect(html).toContain('class="user-footer"');
       expect(html).toContain("© 2026 GezyTech App · Dikembangkan oleh PakGun");
-      expect(html).toContain("Versi 0.10.5");
+      expect(html).toContain("Versi 0.10.6");
       expect(html).toContain(`is-active`);
       void active;
     }
@@ -259,7 +259,7 @@ describe("shell peserta (0.9.3)", () => {
     expect(landing).toContain('class="participant-page-main"');
     expect(landing).toContain("participant-site-footer");
     expect(landing).not.toContain("sticky-cta");
-    expect(landing).toContain("Versi 0.10.5");
+    expect(landing).toContain("Versi 0.10.6");
 
     // Sapuan sepolanya: Tambah Program + halaman legal dari footer.
     for (const path of ["/daftar", "/syarat", "/privasi", "/refund"]) {
@@ -326,5 +326,32 @@ describe("shell peserta (0.9.3)", () => {
     const publik = await (await get(app, "/")).text();
     expect(publik).not.toContain("Lihat Penawaran");
     expect(publik.match(/btn-primary btn-large" href="#level">Daftar Sekarang<\/a>/g)).toHaveLength(2);
+  });
+
+  // Kata Pak Gun 2 Jan 2027: nama peserta login tampil di header
+  // sebelah kanan teks GezyAcademy (kotak merah screenshot dashboard).
+  // Semua halaman berheader peserta kena; publik tidak berubah; di
+  // HP sempit nama disembunyikan CSS supaya header tidak berdesakan.
+  test("nama peserta login tampil di header kanan GezyAcademy; publik tidak (0.10.6)", async () => {
+    const { app } = makeApp();
+    const userCookie = await daftarPeserta(app);
+
+    for (const path of ["/", "/dashboard", "/ajak-teman", "/profil", "/daftar", "/syarat", "/privasi", "/refund"]) {
+      const html = await (await get(app, path, userCookie)).text();
+      // Tepat sesudah brand GezyAcademy, sebelum menu navigasi.
+      expect(html).toMatch(
+        /brand-text">Gezy<em>Academy<\/em><\/span>\s*<\/a>\s*<a class="header-user-name" href="\/profil" title="Profil saya: Peserta Contoh Fiktif">Peserta Contoh Fiktif<\/a>\s*<nav class="site-nav"/,
+      );
+    }
+
+    for (const path of ["/", "/daftar", "/masuk", "/syarat", "/privasi", "/refund"]) {
+      const html = await (await get(app, path)).text();
+      expect(html).not.toContain("header-user-name");
+    }
+
+    const css = await (await get(app, "/styles.css")).text();
+    expect(css).toContain(".header-user-name {");
+    expect(css).toContain("text-overflow: ellipsis;");
+    expect(css).toContain("@media (max-width: 760px) { .header-user-name { display: none; } }");
   });
 });

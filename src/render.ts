@@ -60,7 +60,7 @@ ${wave("bg-wave-3", 245, 50)}
 // supaya tidak berkedip.
 export function themeInitScript(): string {
   // Berkas terpisah, bukan inline: CSP script-src 'self' memblokir inline.
-  return `<script src="/theme-init.js?v=0.10.5"></script>`;
+  return `<script src="/theme-init.js?v=0.10.6"></script>`;
 }
 
 export function themeToggleButton(): string {
@@ -100,13 +100,13 @@ export function layout(
 <meta name="description" content="Gezy Academy — pelatihan online/live pemanfaatan Muse dan membangun aplikasi untuk guru dan umum. Dari ngobrol, jadi aplikasi.">
 ${faviconLink(opts.headerLogo)}
 ${themeInitScript()}
-<link rel="stylesheet" href="/styles.css?v=0.10.5">
+<link rel="stylesheet" href="/styles.css?v=0.10.6">
 </head>
 <body>
 ${animatedBackground()}
 ${opts.preview ? `<div class="preview-banner">Mode pratinjau draft — pengunjung umum belum melihat perubahan ini. <a href="/admin">Kembali ke panel admin</a></div>` : ""}
 ${body}
-<script src="/app.js?v=0.10.5" defer></script>
+<script src="/app.js?v=0.10.6" defer></script>
 </body>
 </html>`;
 }
@@ -151,6 +151,10 @@ export function avatarHtml(user: HeaderUser, cls = "header-avatar"): string {
 // daftar lagi (kata Pak Gun 1 Jan 2027, 0.10.4). Karena disembunyikan
 // di sini, semua halaman berheader peserta kena sekaligus: landing,
 // dashboard, profil, ajak-teman, Tambah Program, halaman legal.
+// Nama peserta login tampil di sebelah kanan teks GezyAcademy
+// (kata Pak Gun 2 Jan 2027, kotak merah di screenshot dashboard);
+// pengunjung umum tidak berubah, di HP sempit nama disembunyikan
+// supaya header tidak berdesakan (avatar inisial tetap tampil).
 export function header(
   content: SiteContent,
   opts: { loggedIn?: boolean; user?: HeaderUser | null } = {},
@@ -160,6 +164,7 @@ export function header(
     ${brandMark(resolveSections(content).headerLogo)}
     <span class="brand-text">Gezy<em>Academy</em></span>
   </a>
+  ${opts.user ? `<a class="header-user-name" href="/profil" title="Profil saya: ${esc(opts.user.nama)}">${esc(opts.user.nama)}</a>` : ""}
   <nav class="site-nav" aria-label="Navigasi utama">
     <a href="/#level">Penawaran</a>
     <a href="/#bonus">Bonus Aplikasi</a>
@@ -197,7 +202,7 @@ export function participantSidebar(active: string, csrf: string): string {
 }
 
 export function participantFooter(): string {
-  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.5</p></footer>`;
+  return `<footer class="user-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.6</p></footer>`;
 }
 
 export function footer(content: SiteContent, opts: { participant?: boolean } = {}): string {
@@ -220,7 +225,7 @@ export function footer(content: SiteContent, opts: { participant?: boolean } = {
       <a href="/admin">Panel Admin</a>
     </nav>
   </div>
-  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.5</p></div>
+  <div class="family-footer"><p>© 2026 GezyTech App · Dikembangkan oleh PakGun</p><p>Versi 0.10.6</p></div>
 </footer>`;
 }
 
@@ -478,7 +483,7 @@ ${participant ? participantSidebar("", opts.csrf!) : ""}
   <section class="section" id="mentor">
     <div class="section-inner">
       <article class="glass mentor-card">
-        <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.5"}" alt="Logo mentor" width="104" height="104">
+        <img class="mentor-logo" src="${sections.mentorLogo ? `/logo-mentor/${esc(sections.mentorLogo)}` : "/logo-gezytech.png?v=0.10.6"}" alt="Logo mentor" width="104" height="104">
         <div>
           <h2>${esc(sections.mentorTitle)}</h2>
           <p>${escEm(sections.mentorText)}</p>

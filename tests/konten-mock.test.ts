@@ -42,7 +42,7 @@ describe("konten mock diperbarui + keputusan Pak Gun (0.9.8)", () => {
     expect(landing).toContain("GezyLMS");
     expect(landing).toContain("GezyService");
     // Mentor tanpa foto: logo GezyTech.
-    expect(landing).toContain('src="/logo-gezytech.png?v=0.10.5"');
+    expect(landing).toContain('src="/logo-gezytech.png?v=0.10.6"');
     expect(landing).not.toContain('class="mentor-avatar"');
     // Syarat bonus Boleh/Tidak boleh + catatan katalog/lisensi dipertahankan.
     expect(landing).toContain("<h4>Boleh</h4>");

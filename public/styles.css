@@ -841,6 +841,17 @@ html[data-theme="light"] .certificate-inner .brand-text em {
 .bell-item-body { display: block; color: var(--muted); font-size: 0.88rem; margin-top: 0.15rem; }
 .bell-item-time { display: block; color: var(--muted); font-size: 0.78rem; margin-top: 0.3rem; }
 .bell-empty { display: block; padding: 1.2rem 1rem; color: var(--muted); text-align: center; }
+/* Nama peserta login di kanan teks GezyAcademy (0.10.6): terpotong
+   rapi bila panjang; HP sempit disembunyikan agar tidak berdesakan. */
+.header-user-name {
+  min-width: 0; max-width: 16rem; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; color: var(--ink); font-weight: 700;
+  text-decoration: none; padding-left: 1rem;
+  border-left: 1px solid rgba(196, 181, 253, 0.35);
+}
+.header-user-name:hover { text-decoration: underline; }
+@media (max-width: 1280px) { .header-user-name { max-width: 10rem; padding-left: 0.9rem; } }
+@media (max-width: 760px) { .header-user-name { display: none; } }
 .header-avatar-link { flex: 0 0 auto; display: inline-flex; border-radius: 999px; }
 .header-avatar-link:focus-visible { outline: 2px solid var(--violet); outline-offset: 2px; }
 .header-avatar, .participant-avatar, .profile-avatar {
